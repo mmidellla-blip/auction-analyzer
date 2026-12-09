@@ -6,4 +6,4 @@
 - `auction-site/` : Vercel 에 올리는 정적 사이트 (사용법은 `auction-site/README.md`)
 
 처음 받으면 `auction-analyzer/config.example.txt` 를 `config.txt` 로 복사하고 API 키를 넣으세요.
-수집 데이터(`results/`, `cases/`)와 사이트 데이터(`rows.json`, `index.html`)는 저장소에 넣지 않고 `invest.py` 가 매번 새로 만듭니다.
+수집 데이터(`results/`, `cases/`)는 저장소에 넣지 않습니다. 사이트 데이터(`auction-site/index.html`, `rows.json`)는 `auto_update.bat` 이 매일 0시에 새로 만들어 이 저장소에 올리고, Vercel 이 그걸 받아 자동 배포합니다(루트 `vercel.json` 이 `auction-site` 폴더를 사이트로 씁니다).

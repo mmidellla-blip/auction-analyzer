@@ -12,8 +12,4 @@ __pycache__/
 auction-analyzer/results/
 auction-analyzer/cases/
 
-# 매일 새로 만드는 사이트 데이터 (invest.py 가 생성)
-auction-site/rows.json
-auction-site/index.html
-
 node_modules/

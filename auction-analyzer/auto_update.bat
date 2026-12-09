@@ -1,5 +1,5 @@
 @echo off
-rem 매일 자동 갱신: 수집 → 차량·권리·실거래 → 사이트 다시 만들기 → Vercel 배포
+rem 매일 자동 갱신: 수집 → 차량·권리·실거래 → 사이트 다시 만들기 → GitHub 푸시(Vercel 자동 배포)
 rem 기록은 results\auto_update.log 에 남습니다. (작업 스케줄러가 매일 0시에 실행)
 chcp 65001 >nul
 cd /d "%~dp0"
@@ -13,10 +13,14 @@ echo ===== %date% %time% 시작 >> "%LOG%"
 .venv\Scripts\python rights.py >> "%LOG%" 2>&1
 .venv\Scripts\python market.py >> "%LOG%" 2>&1
 .venv\Scripts\python -c "import invest; invest.build(open_browser=False)" >> "%LOG%" 2>&1
-cd /d "%~dp0..\auction-site"
-if exist .vercel\project.json (
-  call npx vercel --prod --yes >> "%LOG%" 2>&1
+rem 배포: 새 사이트 파일을 GitHub 에 올리면 Vercel 이 자동으로 다시 배포합니다
+cd /d "%~dp0.."
+git add auction-site/index.html auction-site/rows.json >> "%LOG%" 2>&1
+git diff --cached --quiet
+if errorlevel 1 (
+  git commit -m "데이터 자동 갱신 %date%" >> "%LOG%" 2>&1
+  git push origin main >> "%LOG%" 2>&1
 ) else (
-  echo [배포 건너뜀] auction-site 폴더에서 'npx vercel login' 과 'npx vercel link' 를 먼저 한 번 하세요. >> "%LOG%"
+  echo [배포 건너뜀] 바뀐 데이터 없음 >> "%LOG%"
 )
 echo ===== %date% %time% 끝 >> "%LOG%"
