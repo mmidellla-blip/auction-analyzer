@@ -1,0 +1,9 @@
+{
+  "name": "auction-site",
+  "private": true,
+  "description": "1인 회사 투자 판단 - 법원경매 다음 기일 후보 정적 사이트",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  }
+}

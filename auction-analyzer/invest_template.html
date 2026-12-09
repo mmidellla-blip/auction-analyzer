@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>경매 투자 판단</title>
+<meta name="robots" content="noindex, nofollow">
+<style>[hidden]{display:none!important}</style>
+<!--DATA-->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 생각한 것: 경매 입찰자의 '정산서'. 왼쪽은 물건 목록, 오른쪽은 고른 물건의 돈 흐름을 영수증처럼 줄 단위로.
+   색: 차가운 회녹색 종이 + 남는 돈은 짙은 청록, 나가는 세금은 붉은색. 글꼴은 Pretendard 하나, 숫자는 tabular-nums. */
+:root{
+  color-scheme:light dark;
+  --paper:#edf1f0; --card:#fff; --soft:#f5f8f7; --ink:#14201f; --muted:#5a6a68; --rule:#d2dbd9; --rule2:#e4eae9;
+  --teal:#0d5c57; --teal-ink:#fff; --teal-weak:#dcecea; --red:#b42318; --red-weak:#fbe8e6; --amber:#8f5400; --amber-weak:#fbefd9;
+  --shadow:0 1px 2px rgba(20,32,31,.06),0 8px 24px rgba(20,32,31,.06);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --paper:#0f1615; --card:#172120; --soft:#1c2826; --ink:#e4ecea; --muted:#94a5a2; --rule:#2c3a38; --rule2:#22302e;
+  --teal:#5fc0b4; --teal-ink:#06201d; --teal-weak:#163532; --red:#f08a80; --red-weak:#3a1f1c; --amber:#e6b25a; --amber-weak:#33270f;
+  --shadow:none }}
+:root[data-theme=dark]{
+  --paper:#0f1615; --card:#172120; --soft:#1c2826; --ink:#e4ecea; --muted:#94a5a2; --rule:#2c3a38; --rule2:#22302e;
+  --teal:#5fc0b4; --teal-ink:#06201d; --teal-weak:#163532; --red:#f08a80; --red-weak:#3a1f1c; --amber:#e6b25a; --amber-weak:#33270f; --shadow:none }
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.wrap{max-width:1360px;margin:0 auto;padding:0 clamp(12px,3vw,32px) 48px}
+
+/* 머리: 제목 + 내 조건 + 보기 전환 */
+.top{display:flex;flex-wrap:wrap;align-items:end;gap:12px 28px;padding:24px 0 14px}
+.top h1{font-size:26px;line-height:1.15;font-weight:800;margin:0;letter-spacing:-.02em}
+.top .meta{color:var(--muted);font-size:13px;margin-top:4px}
+.mine{display:flex;flex-wrap:wrap;gap:8px 14px;margin-left:auto;align-items:end}
+.mine label{display:grid;gap:2px;font-size:12px;color:var(--muted)}
+.mine input{width:112px;height:38px;padding:0 10px;border:1px solid var(--rule);border-radius:8px;background:var(--card);text-align:right;font-size:15px}
+.mine input.sm{width:72px}
+.nav{display:flex;gap:4px;border-bottom:1px solid var(--rule);margin-bottom:16px;overflow-x:auto}
+.nav button{flex:none;border:0;background:none;padding:10px 14px;font-size:15px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
+.nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--teal)}
+
+/* 두 칸: 목록 | 정산서 */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,460px);gap:20px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--shadow)}
+
+/* 필터 */
+.filters{padding:14px 16px;border-bottom:1px solid var(--rule2);display:grid;gap:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{height:34px;padding:0 12px;border:1px solid var(--rule);border-radius:999px;background:var(--card);font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.frow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.frow select,.frow input[type=search]{height:36px;border:1px solid var(--rule);border-radius:8px;background:var(--card);padding:0 10px;font-size:14px}
+.frow input[type=search]{flex:1 1 200px}
+.more{font-size:13.5px;color:var(--muted)}
+.more summary{cursor:pointer;padding:4px 0;width:max-content}
+.more .opts{display:flex;flex-wrap:wrap;gap:6px 16px;padding-top:6px}
+.more label{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--ink)}
+.more input[type=checkbox]{width:16px;height:16px;accent-color:var(--teal)}
+.assume{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding-top:8px}
+.assume label{display:grid;gap:2px;font-size:12px;color:var(--muted)}
+.assume span{display:flex;gap:4px}
+.assume input{width:100%;height:32px;border:1px solid var(--rule);border-radius:6px;background:var(--card);padding:0 6px;text-align:right}
+.count{padding:10px 16px;font-size:13.5px;color:var(--muted);border-bottom:1px solid var(--rule2);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+
+/* 목록 행 */
+.head,.row{display:grid;grid-template-columns:34px minmax(0,1fr) 96px 88px 120px;gap:12px;align-items:center;padding:12px 16px}
+.head{font-size:12px;color:var(--muted);padding-block:8px;border-bottom:1px solid var(--rule2)}
+.head span:nth-child(n+3),.row .n{text-align:right}
+.row{width:100%;border:0;border-bottom:1px solid var(--rule2);background:none;text-align:left;cursor:pointer}
+.row:hover{background:var(--soft)}
+.row[aria-pressed=true]{background:var(--teal-weak)}
+.m{display:block}
+.addr{display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n b{display:block;font-size:15px;font-weight:650;white-space:nowrap}
+.n small{display:block;font-size:12px;color:var(--muted);white-space:nowrap}
+.tax{color:var(--red)} .gain{color:var(--teal)}
+.g{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;font-weight:800;font-size:14px;flex:none}
+.gA{background:var(--teal);color:var(--teal-ink)} .gB{background:var(--teal-weak);color:var(--teal)}
+.gC{background:var(--amber-weak);color:var(--amber)} .gD,.gX{background:var(--red-weak);color:var(--red)}
+.tags{display:inline-flex;gap:4px;margin-left:6px}
+.tag{font-size:11.5px;font-weight:600;border-radius:5px;padding:1px 6px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.tag.w{background:var(--amber-weak);color:var(--amber)} .tag.ok{background:var(--teal-weak);color:var(--teal)}
+.pager{padding:14px 16px;text-align:center}
+.btn{height:40px;padding:0 16px;border-radius:9px;border:1px solid var(--rule);background:var(--card);font-weight:600;cursor:pointer}
+.btn.primary{background:var(--teal);border-color:var(--teal);color:var(--teal-ink)}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+
+/* 정산서 */
+.sheet{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain}
+.sheet .in{padding:18px 20px 22px}
+.sh-title{font-size:17px;font-weight:700;line-height:1.35;margin:0}
+.sh-sub{font-size:13px;color:var(--muted);margin-top:4px}
+.verdict{display:flex;gap:10px;align-items:center;margin:12px 0 4px;font-size:14px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--soft);border:1px solid var(--rule2);border-radius:10px;padding:4px;margin:14px 0}
+.seg button{border:0;background:none;border-radius:7px;padding:7px 4px;cursor:pointer;line-height:1.25}
+.seg button b{display:block;font-size:14px}
+.seg button small{font-size:12px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule2);border:1px solid var(--rule2);border-radius:10px;overflow:hidden;margin-bottom:16px}
+.big div{background:var(--card);padding:10px 12px}
+.big span{font-size:12px;color:var(--muted)}
+.big b{display:block;font-size:clamp(17px,2.1vw,21px);font-weight:750;letter-spacing:-.01em;white-space:nowrap}
+.big small{display:block;font-size:12px;color:var(--muted)}
+.big small i{font-style:normal;white-space:nowrap}
+.sec-t{font-size:14px;font-weight:700;margin:20px 0 6px;display:flex;justify-content:space-between;align-items:baseline}
+.sec-t small{font-weight:500;color:var(--muted);font-size:12px}
+.note{font-size:12.5px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 10px;margin:6px 0}
+/* 영수증 줄: 부호 | 항목 ........ 금액 */
+.ledger{list-style:none;margin:0;padding:0;font-size:14px}
+.ledger li{display:grid;grid-template-columns:16px minmax(0,1fr) auto;column-gap:6px;padding:4px 0}
+.ledger .op{color:var(--muted);text-align:center}
+.ledger .k{display:flex;gap:6px;align-items:baseline}
+.ledger .k::after{content:"";flex:1;border-bottom:1px dotted var(--rule);transform:translateY(-4px)}
+.ledger .v{text-align:right;white-space:nowrap}
+.ledger .why{grid-column:2/4;font-size:12px;color:var(--muted);margin-top:-1px}
+.ledger li.eq{border-top:1px solid var(--ink);margin-top:4px;padding-top:6px;font-weight:700}
+.ledger li.eq .k::after{border:0}
+.ledger li.total{border-top:3px double var(--ink)}
+.ledger.taxes .v{color:var(--red)}
+details.calc{margin-top:8px;border:1px solid var(--rule2);border-radius:10px;padding:8px 12px}
+details.calc summary{cursor:pointer;font-size:13.5px;font-weight:600}
+details.calc .ledger{margin-top:6px}
+.warns{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.warns li{font-size:12.5px;background:var(--amber-weak);color:var(--amber);border-radius:8px;padding:7px 10px}
+.sh-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.closer{display:none}
+/* 정산서 안 탭 */
+.stabs{display:flex;gap:2px;border-bottom:1px solid var(--rule);margin:14px -20px 0;padding:0 14px;overflow-x:auto;position:sticky;top:0;background:var(--card);z-index:1}
+.stabs button{flex:none;border:0;background:none;padding:9px 8px;font-size:14px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
+.stabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--teal)}
+.stabs .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:5px;vertical-align:middle}
+.dot.bad{background:var(--red)} .dot.warn{background:var(--amber)} .dot.ok{background:var(--teal)}
+/* 전략 비교 표 */
+.ptable{width:100%;border-collapse:collapse;font-size:13.5px;margin:6px 0 4px}
+.ptable th{white-space:nowrap;font-size:12px;color:var(--muted);font-weight:600;text-align:right;padding:6px 4px;border-bottom:1px solid var(--rule)}
+.ptable th:first-child,.ptable td:first-child{text-align:left}
+.ptable td{padding:8px 4px;border-bottom:1px solid var(--rule2);text-align:right;vertical-align:top;white-space:nowrap}
+.ptable td:first-child{white-space:normal}
+.ptable td small{display:block;color:var(--muted);font-size:11.5px}
+.ptable tr.best td{background:var(--teal-weak)}
+.plan{margin-top:10px;border:1px solid var(--rule2);border-radius:10px;padding:8px 12px}
+.plan summary{cursor:pointer;font-size:13.5px;font-weight:600}
+.plan p{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+/* 권리분석 */
+.risk{display:flex;gap:10px;align-items:center;border-radius:10px;padding:10px 12px;margin:14px 0 8px;font-size:14px}
+.risk b{font-size:15px;white-space:nowrap}
+.risk.none{background:var(--soft);color:var(--muted)} .dot.none{background:var(--muted)}
+.risk.bad{background:var(--red-weak);color:var(--red)} .risk.warn{background:var(--amber-weak);color:var(--amber)} .risk.ok{background:var(--teal-weak);color:var(--teal)}
+.ritems{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ritems li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;font-size:13.5px;align-items:start}
+.ritems .lv{font-size:11.5px;font-weight:700;border-radius:5px;padding:2px 0;text-align:center}
+.lv.bad{background:var(--red-weak);color:var(--red)} .lv.warn{background:var(--amber-weak);color:var(--amber)} .lv.ok{background:var(--teal-weak);color:var(--teal)} .lv.info{background:var(--soft);color:var(--muted)}
+.ritems small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
+.check{margin:6px 0 0;padding-left:20px;font-size:13.5px} .check li{margin:4px 0} .check small{color:var(--muted)}
+/* 주변 낙찰 */
+.ctable{width:100%;border-collapse:collapse;font-size:13px}
+.ctable th{font-size:12px;color:var(--muted);font-weight:600;text-align:right;padding:6px 4px;border-bottom:1px solid var(--rule)}
+.ctable th:first-child,.ctable td:first-child,.ctable th:nth-child(2),.ctable td:nth-child(2){text-align:left}
+.ctable td{padding:7px 4px;border-bottom:1px solid var(--rule2);text-align:right;white-space:nowrap}
+.ctable td:nth-child(2){white-space:normal;max-width:150px}
+.ctable td small{display:block;color:var(--muted);font-size:11.5px}
+.bar{position:relative;height:8px;background:var(--soft);border-radius:4px;margin:10px 0 2px}
+.bar i{position:absolute;top:-3px;width:3px;height:14px;border-radius:2px}
+.bar i.me{background:var(--red)} .bar i.md{background:var(--teal)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:10px;height:3px;margin-right:5px;vertical-align:middle;background:currentColor}
+.legend .me{color:var(--red)} .legend .md{color:var(--teal)}
+
+/* 직접 계산 폼 */
+.form{padding:16px 18px;display:grid;gap:18px}
+.form fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.form legend{font-size:14px;font-weight:700;margin-bottom:8px;padding:0}
+.form label{display:grid;gap:3px;font-size:12.5px;color:var(--muted)}
+.form input:not([type=checkbox]),.form select{width:100%;height:40px;border:1px solid var(--rule);border-radius:8px;background:var(--card);padding:0 10px;font-size:15px}
+.form input[type=number]{text-align:right}
+.form label.c{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px;grid-column:1/-1}
+.form label.c input{width:18px;height:18px;accent-color:var(--teal)}
+.form .hint{grid-column:1/-1;font-size:12px;color:var(--muted);margin:-4px 0 0}
+
+/* 전략 문서 */
+.doc{padding:20px 24px}
+.doc h2{font-size:20px;margin:0 0 4px} .doc h3{font-size:16px;margin:24px 0 8px}
+.doc p,.doc li{max-width:72ch} .doc .hint,.doc .sub{color:var(--muted);font-size:13px}
+.doc table{border-collapse:collapse;width:100%;font-size:14px;margin:6px 0 10px;display:block;overflow-x:auto}
+.doc th,.doc td{border-bottom:1px solid var(--rule2);padding:7px 8px;text-align:left;vertical-align:top;min-width:90px}
+.doc th{font-size:12.5px;color:var(--muted);font-weight:600}
+
+.stale{background:var(--amber-weak);color:var(--amber);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:14px}
+
+/* 좁은 화면: 정산서는 아래에서 올라오는 패널 */
+@media (max-width:1020px){
+  .split{grid-template-columns:minmax(0,1fr)}
+  #listView .sheet{position:fixed;left:0;right:0;bottom:0;top:6vh;max-height:none;border-radius:16px 16px 0 0;z-index:30;transform:translateY(105%);transition:transform .25s ease;box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+  #listView .sheet.open{transform:none}
+  .closer{display:flex;position:sticky;top:0;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--rule2);z-index:1}
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:29}
+  #calcView .sheet{position:static;max-height:none}
+  #listView .stabs{top:57px}
+}
+/* 휴대폰: 목록 행은 카드 */
+@media (max-width:640px){
+  .top h1{font-size:22px}
+  .mine{margin-left:0;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mine input,.mine input.sm{width:100%}
+  .head{display:none}
+  .row{grid-template-columns:28px repeat(3,minmax(0,1fr));grid-template-areas:"g m m m" "g c t net";row-gap:8px;column-gap:10px}
+  .row .g{grid-area:g;align-self:start}
+  .row .m{grid-area:m}
+  .row .n.c{grid-area:c;text-align:left} .row .n.t{grid-area:t;text-align:left} .row .n.net{grid-area:net}
+  .addr,.sub{white-space:normal}
+  .tags{display:flex;flex-wrap:wrap;margin:4px 0 0}
+  .form fieldset{grid-template-columns:minmax(0,1fr)}
+  .sheet .in{padding:14px 14px 20px}
+  .stabs{margin:14px -14px 0;padding:0 8px}
+  .ptable{font-size:12.5px} .ptable th:nth-child(3),.ptable td:nth-child(3){display:none}
+  .big b{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){.sheet{transition:none!important}}
+</style></head><body><div class="wrap">
+
+<header class="top">
+  <div>
+    <h1>경매 투자 판단</h1>
+    <div class="meta" id="sub">후보 목록을 불러오는 중입니다</div>
+  </div>
+  <div class="mine" aria-label="내 조건">
+    <label>보유 주택<input type="number" id="houses" class="sm" value="1" min="0" max="5" inputmode="numeric"></label>
+    <label>쓸 수 있는 현금(만원)<input type="number" id="cashCap" value="5000" step="500" inputmode="numeric"></label>
+    <label>대출 금리 %<input type="number" id="rate" class="sm" value="5.5" step="0.1" inputmode="decimal"></label>
+    <label title="근로소득 등 다른 종합소득 과세표준. 매매사업자 세금 계산에 씁니다">다른 소득 과표(만원)<input type="number" id="other" value="3000" step="500" inputmode="numeric"></label>
+  </div>
+</header>
+
+<nav class="nav" role="tablist">
+  <button role="tab" data-v="list" aria-selected="true">다음 기일 후보</button>
+  <button role="tab" data-v="calc" aria-selected="false">직접 계산</button>
+  <button role="tab" data-v="doc" aria-selected="false">전략·규제</button>
+</nav>
+
+<div id="stale" class="stale" hidden></div>
+
+<section id="listView" class="split">
+  <div class="panel">
+    <div class="filters">
+      <div class="chips" id="cats" role="group" aria-label="물건 종류"></div>
+      <div class="frow">
+        <select id="fSido" aria-label="지역"><option value="">전국</option></select>
+        <select id="fGrade" aria-label="등급">
+          <option value="B">B등급 이상</option><option value="A">A등급만</option><option value="C">C등급 이상</option><option value="">모든 등급</option>
+        </select>
+        <select id="fSort" aria-label="정렬">
+          <option value="net">손에 쥐는 돈 많은 순</option><option value="annual">연환산 수익률 높은 순</option>
+          <option value="cash">최소 현금 적은 순</option><option value="tax">세금 적은 순</option><option value="next">기일 빠른 순</option>
+        </select>
+        <input type="search" id="fq" placeholder="주소나 사건번호로 찾기">
+      </div>
+      <details class="more">
+        <summary>조건 더 보기</summary>
+        <div class="opts">
+          <label><input type="checkbox" id="fShare" checked> 지분 물건 포함</label>
+          <label><input type="checkbox" id="fSpecial"> 특수권리 물건 포함 (유치권·법정지상권·인수 위험)</label>
+          <label><input type="checkbox" id="fDefect"> 하자 있는 토지 포함 (분묘·맹지·경계)</label>
+          <label><input type="checkbox" id="fStale"> 지난 기일 포함</label>
+          <label><input type="checkbox" id="fLoss"> 손해 나는 물건 포함 (손에 쥐는 돈 0 이하)</label>
+        </div>
+        <p style="margin:10px 0 0">팔 가격은 감정가 × 회수율과 예상 낙찰가 × (1 + 최대 상승률) 중 작은 값으로 잡습니다. 월세·전세는 팔 가격 대비 비율로 잡습니다(주변 시세를 알면 고치세요). 바꾸면 바로 다시 계산합니다.</p>
+        <div class="assume" id="assume"></div>
+      </details>
+    </div>
+    <div class="count"><span id="cnt"></span><span id="cnt2"></span></div>
+    <div class="head" aria-hidden="true"><span>등급</span><span>물건</span><span>최소 현금</span><span>세금 합계</span><span>손에 쥐는 돈</span></div>
+    <div id="rows"></div>
+    <div class="pager" id="pager"></div>
+  </div>
+  <aside class="panel sheet" id="sheet" aria-label="정산서"></aside>
+</section>
+
+<section id="calcView" class="split" hidden>
+  <form class="panel form" id="cf" onsubmit="return false">
+    <fieldset>
+      <legend>물건</legend>
+      <label>종류<select name="type"><option>아파트</option><option>빌라</option><option>주택</option><option value="기타">상가·오피스텔·공장</option><option>토지</option><option>자동차</option></select></label>
+      <label>전용면적 ㎡<input type="number" name="area" value="59" inputmode="decimal"></label>
+      <label>시도<select name="sido"><option>서울특별시</option><option>경기도</option><option>인천광역시</option><option selected>지방</option></select></label>
+      <label>시군구<input name="sigungu" value="천안시 서북구"></label>
+      <p class="hint">시군구는 규제지역(서울 전역, 경기 12곳)인지 판단할 때 씁니다. 85㎡를 넘는 주택은 농어촌특별세가 붙습니다.</p>
+      <label class="c"><input type="checkbox" name="share"> 지분 물건 (대출이 거의 안 나옵니다)</label>
+      <label class="c"><input type="checkbox" name="cheapHouse"> 공시가 1억 이하 주택 (취득세 중과에서 빠집니다)</label>
+      <label class="c"><input type="checkbox" name="idleLand" checked> 비사업용 토지 (양도세 +10%p)</label>
+    </fieldset>
+    <fieldset>
+      <legend>가격과 기간</legend>
+      <label>최저가 (입찰보증금 계산)<input type="number" name="minBid" value="18000" inputmode="numeric"></label>
+      <label>낙찰가 (만원)<input type="number" name="price" value="20000" inputmode="numeric"></label>
+      <label>팔 가격 (만원)<input type="number" name="sale" value="24000" inputmode="numeric"></label>
+      <label>보유 기간 (개월)<input type="number" name="months" value="8" inputmode="numeric"></label>
+      <label>LTV % (비우면 규제 기준 자동)<input type="number" name="ltv" placeholder="자동" inputmode="decimal"></label>
+      <label class="c"><input type="checkbox" name="redeposit"> 재매각 물건 (입찰보증금 20%)</label>
+    </fieldset>
+    <fieldset>
+      <legend>비용</legend>
+      <label>명도·수리·소송비 (만원)<input type="number" name="repairs" value="300" inputmode="numeric"></label>
+      <label>월 관리비·재산세 (만원)<input type="number" name="holdMonthly" value="15" inputmode="numeric"></label>
+      <label>법무사·등기 %<input type="number" name="buyCost" value="1.0" step="0.1" inputmode="decimal"></label>
+      <label>매도 중개수수료 %<input type="number" name="sellFee" value="0.5" step="0.1" inputmode="decimal"></label>
+      <label>중도상환수수료 %<input type="number" name="prepay" value="0.7" step="0.1" inputmode="decimal"></label>
+      <label title="85㎡ 넘는 주택이나 건물을 사업자가 팔면 건물분 부가세가 붙습니다">사업자 매도 부가세 건물분 %<input type="number" name="vatBuild" value="0" inputmode="decimal"></label>
+      <label>법인 연 유지비 (만원)<input type="number" name="corpFixed" value="300" inputmode="numeric"></label>
+      <label class="c"><input type="checkbox" name="dense"> 법인 본점과 물건이 모두 과밀억제권역</label>
+    </fieldset>
+    <fieldset>
+      <legend>임대하면 (수익화 전략 비교)</legend>
+      <label>월세 연수익률 % (팔 가격 대비)<input type="number" name="rentYield" value="4" step="0.1" inputmode="decimal"></label>
+      <label>월세 보증금 % (팔 가격 대비)<input type="number" name="depositPct" value="10" inputmode="decimal"></label>
+      <label>전세가율 % (0이면 전세 안 함)<input type="number" name="jeonsePct" value="65" inputmode="decimal"></label>
+      <label>임대 보유 개월<input type="number" name="holdMonths" value="25" inputmode="numeric"></label>
+      <label>실제 월세 (만원, 넣으면 수익률 대신 씀)<input type="number" name="rentMonthly" placeholder="예: 60" inputmode="numeric"></label>
+      <label>실제 월세 보증금 (만원)<input type="number" name="rentDeposit" placeholder="예: 1000" inputmode="numeric"></label>
+      <label>실제 전세금 (만원)<input type="number" name="jeonse" placeholder="예: 15000" inputmode="numeric"></label>
+      <label class="c"><input type="checkbox" name="short33" checked> 삼삼엠투(주 단위 단기임대)도 계산 — 배수·가동률은 목록의 '조건 더 보기'에서</label>
+      <p class="hint">주택은 2년(24개월)을 넘겨 팔아야 개인 단기 양도세(60~70%)를 피합니다. 상가는 전세를 0으로 두세요.</p>
+    </fieldset>
+  </form>
+  <aside class="panel sheet" id="calcSheet" aria-label="직접 계산 정산서"></aside>
+</section>
+
+<section id="docView" hidden><div class="panel doc">
+  <h2>전략·규제 요약 (2026-12 조사)</h2>
+  <p class="hint">조사한 규정과 제 판단입니다. 숫자는 이 화면의 계산기와 같은 규칙에서 나왔습니다. 최종 결정과 세무·대출 확인은 직접 하셔야 합니다.</p>
+
+  <h3>1. 지금 시장에서 돈이 남는 곳 (수집 데이터: 2026-10 첫 주, 8,496건)</h3>
+  <table><thead><tr><th>분류</th><th>낙찰률</th><th>낙찰가율(감정가 대비) 중앙</th><th>하위 25%</th><th>제 해석</th></tr></thead><tbody>
+    <tr><td>서울 아파트</td><td>34%</td><td>99%</td><td>80%</td><td>경쟁이 과열됐고 대출도 막혀 있습니다. 1인 회사 단타로는 남는 게 없습니다.</td></tr>
+    <tr><td>경기 아파트</td><td>46%</td><td>85%</td><td>75%</td><td>경쟁이 가장 치열합니다. 비규제지역에서만, 급매가보다 낮을 때만 노리세요.</td></tr>
+    <tr><td>지방 아파트</td><td>31%</td><td>77%</td><td>68%</td><td>매매사업자로 6~12개월 회전하기에 가장 무난합니다(취득세 1.1%, 대출 60%).</td></tr>
+    <tr><td>빌라·다세대</td><td>30%</td><td>64%</td><td>52%</td><td>싸지만 팔기가 어렵습니다. 전세가가 받쳐 주는 곳만 보세요.</td></tr>
+    <tr><td>상가·근린시설</td><td>17%</td><td>36%</td><td>27%</td><td>할인 폭이 가장 큽니다. 세입자가 있으면서 비규제지역인 물건이 레버리지 70%를 쓸 수 있는 유일한 길입니다.</td></tr>
+    <tr><td>토지(전·답·임야)</td><td>17%</td><td>37%</td><td>25%</td><td>싸지만 회전이 느립니다. 개발 호재나 도로 접면이 확실한 것만 보세요.</td></tr>
+    <tr><td>지분(토지)</td><td>15%</td><td>30%</td><td>18%</td><td>가장 싸게 사는 방법입니다. 현금이 묶이는 기간이 최대 위험입니다.</td></tr>
+  </tbody></table>
+  <p class="sub">1주일치 데이터라서 매주 3_collect 를 돌려 쌓을수록 정확해집니다.</p>
+
+  <h3>2. 2026년 규제에서 구조가 갈리는 지점</h3>
+  <table><thead><tr><th>항목</th><th>규정</th><th>1인 회사에 주는 의미</th></tr></thead><tbody>
+    <tr><td>개인 주택 단기 양도세</td><td>1년 미만 70%, 2년 미만 60% (+지방세 10%)</td><td>개인 명의 주택 단타는 하지 마세요.</td></tr>
+    <tr><td>다주택 중과</td><td>2026-05-10 양도분부터 규제지역 2주택 +20%p, 3주택 +30%p 다시 적용 (2027~28 한시 완화안 국회 심의 중)</td><td>규제지역(서울, 경기 12곳) 주택은 피하세요.</td></tr>
+    <tr><td>주택 대출</td><td>집이 있으면 수도권·규제지역 주택 LTV 0%, 수도권 최대 6억, 스트레스 DSR 3단계</td><td>추가 주택은 지방 비규제지역만 대출이 됩니다.</td></tr>
+    <tr><td>비주택 대출</td><td>일반 70%, 토지거래허가구역 40%, 2금융 경락대출 최대 80% 안팎</td><td>레버리지는 비규제지역 상가·토지에서만 쓸 수 있습니다.</td></tr>
+    <tr><td>취득세</td><td>주택: 비규제 2주택 1~3%, 3주택 8%, 법인 12% / 공시가 1억 이하 주택은 중과 제외 / 비주택 4.6%</td><td>법인으로 주택을 사는 건 거의 항상 손해입니다.</td></tr>
+    <tr><td>매매사업자</td><td>종합소득세 6~45%, 이자·명도비 경비 인정. 비사업용 토지·규제지역 다주택은 비교과세</td><td><b>비규제 주택·상가 단타의 핵심 구조</b>입니다. 계속·반복 거래가 있어야 인정됩니다.</td></tr>
+    <tr><td>법인</td><td>법인세 10%(2억 이하), 주택 추가 20%, 비사업용 토지 추가 10%(인상안 있음). 과밀억제권역 신설 법인 취득세 중과</td><td>토지와 큰 상가 위주로, 이익을 다시 굴릴 때 유리합니다. 본점은 과밀억제권역 밖에 두세요.</td></tr>
+  </tbody></table>
+
+  <h3>3. 제 판단: 단계별 실행 계획</h3>
+  <ol>
+    <li><b>지금 바로 (1개월):</b> 부동산매매업 사업자 등록(관할 세무서, 업종코드 703011). 세무사와 1회 상담해서 다른 소득과 합산되는 세율, 건강보험료 영향을 확인하세요. 은행 2~3곳(1금융 1곳, 신협·새마을 등 2금융 2곳)에서 비주택 경락대출 한도와 DSR 여유를 미리 받아 두세요.</li>
+    <li><b>1~6개월, 첫 회전:</b> 현금 2~5천만으로 <b>지방 비규제 아파트(매매사업자)</b> 또는 <b>아파트 지분</b> 1건. 목표는 순익 1천만 이상, 6~12개월 안에 회수입니다.</li>
+    <li><b>6~18개월, 레버리지:</b> 첫 수익을 더해 <b>비규제지역 세입자 있는 상가</b> 1건을 경락대출 70%로. 월세로 이자를 내면서 매도 타이밍을 기다리는 구조입니다.</li>
+    <li><b>규모가 커지면:</b> 연 순익이 5천만을 넘고 토지·상가 비중이 크면 법인 전환을 검토하세요(종소세 35% 구간부터 법인세 10~20%가 유리합니다).</li>
+  </ol>
+  <h3>4. 수익화 전략 고르는 법 (정산서의 '수익화 전략' 탭)</h3>
+  <table><thead><tr><th>전략</th><th>맞는 물건</th><th>돈이 되는 구조</th><th>조심할 것</th></tr></thead><tbody>
+    <tr><td>단기 매도 (6~12개월)</td><td>비규제 아파트·빌라(매매사업자), 상가, 토지, 차량</td><td>싸게 낙찰 → 명도·수리 → 급매가 아래로 빨리 팔아 회전율로 법니다.</td><td>개인 명의 주택은 2년 안에 팔면 양도세 60~70%입니다. 매매사업자로 하세요.</td></tr>
+    <tr><td>월세 놓고 2년 뒤 매도</td><td>상가, 오피스텔, 지방 소형 아파트</td><td>보증금으로 묶이는 돈을 줄이고 월세로 이자를 냅니다. 주택은 2년을 넘기면 개인도 기본세율로 팔 수 있습니다.</td><td>공실, 이자 상승. 월세가 이자보다 작으면 매달 돈이 더 들어갑니다.</td></tr>
+    <tr><td>전세로 투자금 회수</td><td>전세가율이 높은 아파트·빌라(대출이 막힌 다주택자)</td><td>경락대출(또는 현금)로 잔금 → 전세금으로 회수 → 돈을 다음 물건에 다시 씁니다.</td><td>매도할 때 보증금을 돌려줘야 합니다. 역전세, 깡통전세(전세가율 80% 초과)는 피하세요.</td></tr>
+    <tr><td>삼삼엠투(주 단위 단기임대)</td><td>역·대학·병원 근처 오피스텔·원룸·소형 빌라</td><td>가구를 넣고 1주~수개월 단위로 월세의 2배 안팎에 빌려줍니다. 월 현금흐름이 가장 큽니다.</td><td>보증금이 없어 묶이는 돈이 그대로이고, 가구 세팅비·공과금·청소를 집주인이 냅니다. 1주 미만 숙박이나 호텔식 서비스는 미신고 숙박업이 됩니다. 아파트는 관리규약을 먼저 보세요.</td></tr>
+  </tbody></table>
+  <p class="sub">월세·전세는 국토부 전월세 실거래가(같은 단지 → 같은 동 → 시군구, 면적 ±25%)의 중앙값을 쓰고, 자료가 없으면 '조건 더 보기'의 비율 가정을 씁니다. 실거래 매매가가 있으면 팔 가격은 매매 중앙값의 95%를 넘지 않게 잡습니다.</p>
+  <p class="sub">제 판단: 현금이 적을 때는 연환산 수익률이 높은 단기 매도로 돈을 불리고, 목돈이 생기면 상가 월세로 고정 현금흐름을 만드세요. 전세 회수는 대출이 막힌 다주택자가 같은 돈으로 여러 채를 굴리는 방법이지만 역전세 위험을 혼자 떠안습니다.</p>
+
+  <h3>5. 차량 경매</h3>
+  <ul>
+    <li>자동차 경매는 압류·저당이 모두 말소돼서 권리상 위험은 작습니다. 위험은 차 상태(사고·침수·주행거리)와 인도에 있습니다.</li>
+    <li>취득세는 승용 7%(승합·화물 5%, 경차 4%), 대출은 거의 안 나옵니다. 개인이 쓰던 차를 팔 때는 양도세가 없지만, 1년에 여러 대를 사고팔면 사업자 등록 대상입니다.</li>
+    <li>되팔 곳(중고차 매매상 매입가)을 입찰 전에 먼저 물어보고, 그 가격의 80% 아래에서만 입찰하세요. 선박·건설기계는 전문 매매처가 없으면 피하세요.</li>
+  </ul>
+
+  <h3>6. 입찰 규칙 (손실을 막는 기준)</h3>
+  <ul>
+    <li>세후 연환산 20% 이상, 순익 500만 이상(B등급)이 아니면 입찰하지 마세요. 낙찰률이 15~45%라서 기회는 매주 다시 옵니다.</li>
+    <li>매도가는 실거래가 최근 3건의 최저값 기준으로 잡으세요. 감정가를 믿으면 안 됩니다.</li>
+    <li>손익분기 매도가가 최근 실거래 최저가의 90%를 넘으면 버리세요.</li>
+    <li>이자 6개월치는 투자금과 따로 떼어 두세요. 동시에 굴리는 건 최대 2건입니다.</li>
+    <li>지분은 '공유자가 실거주 중인 아파트, 공유자 1~2명'만. 맹지·묘지·공유자 다수 토지는 버리세요.</li>
+  </ul>
+  <p class="sub">출처: 금융위 가계부채 관리방안과 10.15 대책 보도, 2026 세제개편안(2026-08-03 발표, 국회 심의 중), 세무 전문가 정리 자료. 정확한 원문은 금융위·국세청·위택스에서 확인하세요.</p>
+</div></section>
+</div>
+
+<script>
+{
+"use strict";
+const E = window.InvestEngine;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const man = v => {                       // 만원 → "1억 2,340만"
+  const neg = v < -0.5, x = Math.round(Math.abs(v)), e = Math.floor(x / 10000), m = x % 10000;
+  const s = e ? `${e}억${m ? " " + m.toLocaleString("ko-KR") + "만" : ""}` : `${m.toLocaleString("ko-KR")}만`;
+  return (neg ? "−" : "") + s;
+};
+const short = v => Math.abs(v) >= 10000 ? (v / 10000).toFixed(2).replace(/\.?0+$/, "") + "억" : Math.round(v).toLocaleString("ko-KR") + "만";
+const fmtD = s => s ? `${s.slice(0,4)}.${s.slice(4,6)}.${s.slice(6)}` : "";
+const _d = new Date(), today = `${_d.getFullYear()}${String(_d.getMonth()+1).padStart(2,"0")}${String(_d.getDate()).padStart(2,"0")}`;
+const store = { get(k, d) { try { const v = localStorage.getItem("invest:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+                set(k, v) { try { localStorage.setItem("invest:" + k, JSON.stringify(v)); } catch {} } };
+
+// 내 조건 (기억해 둠)
+const MINE = ["houses", "cashCap", "rate", "other"];
+MINE.forEach(id => { const v = store.get(id, null); if (v !== null && v !== "") $("#" + id).value = v; });
+const C = { get houses(){ return +$("#houses").value || 0 }, get cash(){ return +$("#cashCap").value || 0 },
+            get rate(){ return +$("#rate").value || 0 }, get other(){ return +$("#other").value || 0 } };
+
+// 가정
+const A = {
+  recov:  {아파트: 95, 빌라: 85, 주택: 80, 오피스텔: 85, 토지: 75, 기타: 75, 지분: 70, 자동차: 75},
+  markup: {아파트: 25, 빌라: 25, 주택: 30, 오피스텔: 25, 토지: 30, 기타: 30, 지분: 75, 자동차: 20},
+  months: {아파트: 8, 빌라: 10, 주택: 10, 오피스텔: 10, 토지: 18, 기타: 12, 지분: 12, 자동차: 2},
+  repairs:{아파트: 300, 빌라: 300, 주택: 500, 오피스텔: 200, 토지: 100, 기타: 500, 지분: 400, 자동차: 80},
+};
+// 임대 가정: 월세 연수익률·전세가율(팔 가격 대비 %). 상가는 전세를 놓지 않음
+const R = {
+  rentYield: {아파트: 3.5, 빌라: 4.5, 주택: 4, 오피스텔: 5, 기타: 5.5},
+  jeonsePct: {아파트: 65, 빌라: 70, 주택: 60, 오피스텔: 75, 기타: 0},
+  depositPct: 10, holdMonths: 25,
+};
+// 삼삼엠투(주 단위 단기임대) 가정: 월세 대비 매출 배수, 가동률, 플랫폼 수수료, 가구·가전 세팅비, 월 운영비(공과금·인터넷·청소)
+const S33 = { on: true, premium: 2, occupancy: 75, fee: 5, setup: 400, opex: 15 };
+const RESI = ["아파트","빌라","주택","오피스텔"];
+const TRADE_CUT = 95;
+let tradeCut = TRADE_CUT;   // 실거래 매매 중앙값의 몇 %에 팔 수 있다고 볼지 (급매로 빨리 팔기)
+const TRAP = 25, LONG = 5;
+const GR = {A: 4, B: 3, C: 2, D: 1, X: 0};
+$("#assume").innerHTML = Object.keys(A.recov).map(k => `<label>${k}: 회수율·상승률·개월<span>
+  <input type="number" data-a="recov" data-k="${k}" value="${A.recov[k]}" aria-label="${k} 회수율">
+  <input type="number" data-a="markup" data-k="${k}" value="${A.markup[k]}" aria-label="${k} 최대 상승률">
+  <input type="number" data-a="months" data-k="${k}" value="${A.months[k]}" aria-label="${k} 보유 개월"></span></label>`).join("")
+  + Object.keys(R.rentYield).map(k => `<label>${k === "기타" ? "상가" : k}: 월세 수익률·전세가율 %<span>
+  <input type="number" step="0.1" data-r="rentYield" data-k="${k}" value="${R.rentYield[k]}" aria-label="${k} 월세 연수익률">
+  <input type="number" data-r="jeonsePct" data-k="${k}" value="${R.jeonsePct[k]}" aria-label="${k} 전세가율"></span></label>`).join("")
+  + `<label>삼삼엠투: 월세 대비 매출 배수·가동률 %<span>
+  <input type="number" step="0.1" data-s="premium" value="${S33.premium}" aria-label="삼삼엠투 매출 배수">
+  <input type="number" data-s="occupancy" value="${S33.occupancy}" aria-label="삼삼엠투 가동률"></span></label>
+  <label>삼삼엠투: 수수료 %·세팅비·월 운영비(만원)<span>
+  <input type="number" step="0.1" data-s="fee" value="${S33.fee}" aria-label="삼삼엠투 수수료">
+  <input type="number" data-s="setup" value="${S33.setup}" aria-label="가구 가전 세팅비">
+  <input type="number" data-s="opex" value="${S33.opex}" aria-label="월 운영비"></span></label>
+  <label>실거래가 있을 때 팔 가격 = 매매 중앙값의 %<span><input type="number" data-t="cut" value="${TRADE_CUT}" aria-label="실거래 대비 팔 가격 비율"></span></label>`;
+
+let ROWS = [], META = {}, calc = [], shown = 60, selected = -1, sheetEntity = null, list = [];
+
+function inputOf(r) {
+  const cat = r[5], share = r[19], key = share ? "지분" : cat;
+  const type = ["아파트","빌라","주택","토지","자동차"].includes(cat) ? cat : "기타";
+  const price = Math.max(r[13], r[12]);
+  return {
+    type, share: !!share, sido: r[7], sigungu: r[8], area: r[21] || 0, minBid: r[12], redeposit: !!r[25],
+    housesOwned: C.houses, rate: C.rate, otherIncome: C.other, price,
+    sale: Math.min(r[11] * (A.recov[key] ?? 75) / 100, price * (1 + (A.markup[key] ?? 30) / 100),
+                   !share && r[30]?.매매?.[1] >= 3 ? r[30].매매[0] * tradeCut / 100 : Infinity),
+    months: A.months[key] ?? 12, repairs: A.repairs[key] ?? 300, ...(cat === "자동차" ? { holdMonthly: 5, vehicleKind: r[29]?.종류 || "자동차" } : {}),
+    cheapHouse: ["빌라","주택"].includes(cat) && r[11] <= 10000,
+  };
+}
+function judge(r, b) {                 // 화면에서 덧씌우는 보수적 판단
+  if (/선박|건설기계|중기/.test(r[29]?.종류 || "") && GR[b.verdict.grade] > GR.C)
+    return { grade: "C", text: `${r[29].종류}입니다. 면허·전문 매매처가 있어야 되팔 수 있고 상태 확인이 어렵습니다.` };
+  if (r[12] / r[11] * 100 < TRAP && GR[b.verdict.grade] > GR.D)
+    return { grade: "D", text: `최저가가 감정가의 ${TRAP}% 미만입니다. 감정가를 믿기 어렵거나 숨은 하자가 있을 수 있습니다.` };
+  if (r[17] >= LONG && GR[b.verdict.grade] > GR.C)
+    return { grade: "C", text: `${r[17]}회째 유찰된 물건입니다. 여러 번 외면받은 이유부터 찾으세요.` };
+  return b.verdict;
+}
+function recompute() {
+  calc = ROWS.map((r, i) => {
+    const inp = inputOf(r), c = E.compare(inp), b = c.results[c.best];
+    return { i, r, inp, best: c.best, b, v: judge(r, b), trap: r[12] / r[11] * 100 < TRAP, long: r[17] >= LONG, defect: r[23] || "" };
+  });
+  render();
+  if (selected >= 0) openSheet(selected, false);
+}
+
+// 분류 칩
+const CATS = ["전체","아파트","빌라","주택","오피스텔","토지","기타","자동차"];
+let cat = store.get("cat", "전체");
+if (!CATS.includes(cat)) cat = "전체";
+$("#cats").innerHTML = CATS.map(c => `<button type="button" class="chip" data-c="${c}" aria-pressed="${c === cat}">${c === "기타" ? "상가·기타" : c}</button>`).join("");
+$("#cats").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  cat = b.dataset.c; store.set("cat", cat);
+  $$("#cats .chip").forEach(x => x.setAttribute("aria-pressed", x === b)); shown = 60; render();
+});
+
+const SORTS = {
+  net: (a, b) => b.b.extractNet - a.b.extractNet, annual: (a, b) => b.b.annual - a.b.annual,
+  cash: (a, b) => a.b.cash - b.b.cash, tax: (a, b) => a.b.taxTotal - b.b.taxTotal, next: (a, b) => a.r[1].localeCompare(b.r[1]),
+};
+function render() {
+  const fs = $("#fSido").value, fg = $("#fGrade").value, q = $("#fq").value.trim();
+  const loss = $("#fLoss").checked, share = $("#fShare").checked, special = $("#fSpecial").checked, defect = $("#fDefect").checked, stale = $("#fStale").checked;
+  const base = calc.filter(x => {
+    const r = x.r;
+    if (cat !== "전체" && r[5] !== cat) return false;
+    if (fs && r[7] !== fs) return false;
+    if (!share && r[19]) return false;
+    if (!special && r[20]) return false;
+    if (!defect && x.defect) return false;
+    if (!stale && r[1] < today) return false;
+    if (!noCash && x.b.cash > C.cash) return false;
+    if (!loss && x.b.extractNet <= 0) return false;
+    if (q && !(r[10] + " " + r[3]).includes(q)) return false;
+    return true;
+  });
+  list = base.filter(x => !fg || GR[x.v.grade] >= GR[fg]).sort(SORTS[$("#fSort").value] || SORTS.net);
+  // 비었을 때: 어떤 조건 때문에 빠졌는지 세서 풀 수 있게
+  let emptyHTML = "";
+  if (!list.length) {
+    const inCat = calc.filter(x => (cat === "전체" || x.r[5] === cat) && (!fs || x.r[7] === fs) && (stale || x.r[1] >= today) && (loss || x.b.extractNet > 0));
+    const overCash = inCat.filter(x => x.b.cash > C.cash && (!fg || GR[x.v.grade] >= GR[fg])).length;
+    const lowGrade = base.length;
+    const why = [];
+    if (overCash) why.push(`현금 ${short(C.cash)}보다 많이 드는 ${fg || "전체"}등급 이상 물건이 ${overCash}건 있습니다.`);
+    if (lowGrade) why.push(`현금 안에서는 ${lowGrade}건이 있지만 등급이 ${fg}보다 낮습니다.`);
+    if (!inCat.length) why.push("이번 주 이 종류의 다음 기일 후보가 없습니다.");
+    else if (!overCash && !lowGrade) why.push("지분·특수권리·하자 제외 조건에 걸렸습니다. '조건 더 보기'에서 포함해 보세요.");
+    emptyHTML = `<div class="empty"><p style="margin:0 0 12px">조건에 맞는 물건이 없습니다. ${esc(why.join(" "))}</p>
+      ${lowGrade ? `<button type="button" class="btn" data-relax="grade">등급 조건 풀기</button> ` : ""}
+      ${overCash ? `<button type="button" class="btn" data-relax="cash">현금 한도 무시하고 보기</button>` : ""}</div>`;
+  }
+  const nA = base.filter(x => x.v.grade === "A").length, nB = base.filter(x => x.v.grade === "B").length;
+  $("#cnt").textContent = `${list.length.toLocaleString()}건이 조건에 맞습니다`;
+  $("#cnt2").textContent = noCash ? "현금 한도를 무시하고 보는 중입니다" : `내 현금 ${short(C.cash)} 이하에서 A ${nA}건, B ${nB}건`;
+
+  $("#rows").innerHTML = list.length ? list.slice(0, shown).map(x => {
+    const r = x.r, b = x.b;
+    const tags = [
+      r[19] && '<span class="tag w">지분</span>', r[20] && '<span class="tag w">특수권리</span>',
+      x.trap && '<span class="tag w">과다유찰</span>', x.long && '<span class="tag w">장기유찰</span>',
+      x.defect && `<span class="tag w">${esc(x.defect)}</span>`, r[24] && '<span class="tag ok">대항력 포기</span>',
+      r[25] && '<span class="tag w">재매각</span>', b.regulated && '<span class="tag">규제지역</span>',
+      /선박|건설기계|중기/.test(r[29]?.종류 || "") && `<span class="tag w">${esc(r[29].종류.split(",")[0])}</span>`,
+    ].filter(Boolean).join("");
+    return `<button type="button" class="row" data-i="${x.i}" aria-pressed="${x.i === selected}">
+      <span class="g g${x.v.grade}" title="${esc(x.v.text)}">${x.v.grade}</span>
+      <span class="m"><span class="addr">${esc(r[10])}</span>
+        <span class="sub">${esc(r[5])}, ${esc(fmtD(r[1]))} ${esc(r[2])}, 감정 ${short(r[11])} → 최저 ${short(r[12])}${tags ? `<span class="tags">${tags}</span>` : ""}</span></span>
+      <span class="n c"><b>${short(b.cash)}</b><small>최소 현금</small></span>
+      <span class="n t"><b class="tax">${short(b.taxTotal)}</b><small>세금 합계</small></span>
+      <span class="n net"><b class="gain">${short(b.extractNet)}</b><small>연 ${b.annual.toFixed(0)}%, ${esc(x.best)}</small></span>
+    </button>`;
+  }).join("") : emptyHTML;
+  const left = list.length - shown;
+  $("#pager").innerHTML = left > 0 ? `<button type="button" class="btn" id="moreBtn">${Math.min(60, left)}건 더 보기 (남은 ${left.toLocaleString()}건)</button>` : "";
+  if ((selected < 0 || !list.some(x => x.i === selected)) && list.length && matchMedia("(min-width:1021px)").matches) openSheet(list[0].i, false);
+  if (!list.length) $("#sheet").innerHTML = `<div class="empty">왼쪽에서 물건을 고르면 정산서가 나옵니다.</div>`;
+}
+let noCash = false;
+$("#rows").addEventListener("click", e => {
+  const b = e.target.closest("[data-relax]"); if (!b) return;
+  if (b.dataset.relax === "grade") $("#fGrade").value = "";
+  else noCash = true;
+  shown = 60; render();
+});
+$("#cashCap").addEventListener("input", () => { noCash = false; });
+$("#pager").addEventListener("click", e => { if (e.target.id === "moreBtn") { shown += 60; render(); } });
+$("#rows").addEventListener("click", e => { const b = e.target.closest(".row"); if (b) openSheet(+b.dataset.i, true); });
+["#fSido","#fGrade","#fSort","#fShare","#fSpecial","#fDefect","#fStale","#fLoss"].forEach(s => $(s).addEventListener("change", () => { shown = 60; render(); }));
+$("#fq").addEventListener("input", () => { shown = 60; render(); });
+$("#assume").addEventListener("input", e => { const t = e.target;
+  if (t.dataset.a) { A[t.dataset.a][t.dataset.k] = +t.value; recompute(); }
+  if (t.dataset.r) { R[t.dataset.r][t.dataset.k] = +t.value; if (selected >= 0) openSheet(selected, false); }
+  if (t.dataset.s) { S33[t.dataset.s] = +t.value; if (selected >= 0) openSheet(selected, false); }
+  if (t.dataset.t) { tradeCut = +t.value; recompute(); } });
+MINE.forEach(id => $("#" + id).addEventListener("input", () => { store.set(id, $("#" + id).value); recompute(); runCalc(); }));
+
+// 정산서 그리기 (목록·직접 계산 공용)
+function ledger(lines, cls) {
+  return `<ul class="ledger ${cls || ""}">` + lines.map((l, idx) => {
+    const eq = l.op === "=", last = idx === lines.length - 1;
+    return `<li class="${eq ? "eq" : ""}${eq && last ? " total" : ""}"><span class="op">${esc(l.op)}</span>
+      <span class="k">${esc(l.k)}</span><span class="v">${man(l.v)}</span>${l.note ? `<span class="why">${esc(l.note)}</span>` : ""}</li>`;
+  }).join("") + "</ul>";
+}
+function moneyHTML(c, ent, redeposit) {
+  const R = c.results, b = R[ent];
+  const seg = Object.keys(R).map(k => `<button type="button" data-e="${k}" aria-pressed="${k === ent}"><b>${k}${k === c.best ? " ★" : ""}</b><small>${short(R[k].extractNet)}</small></button>`).join("");
+  return `
+      <div class="seg" role="group" aria-label="명의 구조. ★는 가장 많이 남는 구조">${seg}</div>
+      <div class="big">
+        <div><span>최소 현금</span><b>${short(b.cash)}</b><small>보증금 ${short(b.deposit)} 먼저</small></div>
+        <div><span>세금 합계</span><b class="tax">${short(b.taxTotal)}</b><small><i>취득 ${short(b.acq)}</i> <i>매도 ${short(b.tax + b.dividend)}</i></small></div>
+        <div><span>손에 쥐는 돈</span><b class="gain">${short(b.extractNet)}</b><small>연환산 ${b.annual.toFixed(0)}%</small></div>
+      </div>
+      <div class="sec-t">필요한 현금<small>낙찰부터 매도까지</small></div>
+      <div class="note">입찰하는 날 보증금 <b>${man(b.deposit)}</b>(최저가의 ${redeposit ? 20 : 10}%)을 먼저 냅니다. 낙찰되면 잔금에 포함되고, 떨어지면 그 자리에서 돌려받습니다.</div>
+      ${ledger(b.cashLines)}
+      <div class="sec-t">내야 할 세금<small>${esc(ent)} 기준</small></div>
+      ${ledger(b.taxSummary, "taxes")}
+      <details class="calc" open><summary>팔 때 세금 계산 과정</summary>${ledger(b.taxLines, "taxes")}</details>
+      <div class="sec-t">남는 돈</div>
+      ${ledger(b.resultLines)}
+      <div class="note">${man(b.breakeven)}보다 싸게 팔면 손해입니다. 넣은 현금 대비 ${b.roi.toFixed(1)}% 남습니다.</div>
+      ${b.warn.length ? `<ul class="warns">${b.warn.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}`;
+}
+
+// 수익화 전략 비교 (단기 매도 / 월세 / 전세)
+function planHTML(P, why) {
+  const best = P.plans.find(p => p.key === P.best);
+  const rows = P.plans.map(p => `<tr class="${p.key === P.best ? "best" : ""}">
+      <td><b>${esc(p.name)}${p.key === P.best ? " ★" : ""}</b><small>${esc(p.entity)} 명의</small></td>
+      <td>${p.locked > 0 ? short(p.locked) : "0"}<small>잔금 때 ${short(p.upfront)}</small></td>
+      <td class="${p.monthly < 0 ? "tax" : "gain"}">${p.monthly >= 0 ? "+" : ""}${short(p.monthly)}</td>
+      <td class="tax">${short(p.taxTotal)}</td>
+      <td class="gain"><b>${short(p.net)}</b><small>연 ${p.annual.toFixed(0)}%</small></td></tr>`).join("");
+  const det = P.plans.map(p => `<details class="plan"${p.key === P.best && P.plans.length > 1 ? " open" : ""}><summary>${esc(p.name)} 계산 (${esc(p.entity)})</summary>
+      ${ledger(p.lines)}${p.notes.map(n => `<p>${esc(n)}</p>`).join("")}</details>`).join("");
+  let judge = "";
+  if (P.plans.length === 1) judge = why || "이 물건은 임대 전략을 쓰기 어려워서 단기 매도만 계산했습니다.";
+  else {
+    const sell = P.plans[0];
+    judge = best.key === "sell" ? `단기 매도가 가장 많이 남습니다(${short(sell.net)}). 임대로 묶어 둘 이유가 없습니다.`
+      : `${best.name}가 단기 매도보다 ${short(best.net - sell.net)} 더 남습니다. 대신 ${best.months}개월 동안 돈이 묶이고` +
+        (best.key === "jeonse" ? " 세입자 보증금을 돌려줄 책임이 생깁니다." : " 세입자 관리가 필요합니다.") +
+        (best.annual < sell.annual ? ` 연환산으로는 단기 매도(${sell.annual.toFixed(0)}%)가 더 빠르게 돈을 불립니다.` : "");
+  }
+  return `<div class="note" style="margin-top:14px">${esc(judge)}</div>
+    <table class="ptable"><thead><tr><th>전략</th><th>묶이는 돈</th><th>월 수지</th><th>세금</th><th>남는 돈</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="sh-sub">묶이는 돈은 세입자 보증금을 받은 뒤 남는 내 돈, 월 수지는 임대료에서 이자·관리비·세금을 뺀 매달 현금입니다. 주변 실거래가 없으면 '조건 더 보기'의 비율 가정을 씁니다.</p>
+    ${det}`;
+}
+
+// 권리분석 (자동 판독 + 직접 확인할 것)
+function rightsOf(x) {
+  const r = x.r, bigo = r[22] || "", info = r[28], car = r[29], it = [];
+  const add = (lv, t, d) => it.push([lv, t, d]);
+  if (r[5] === "자동차") {
+    add("info", "자동차 경매는 압류·저당이 매각으로 모두 말소됩니다", "등기부식 인수 권리는 거의 없습니다. 위험은 '차 상태'와 '인도'에 있습니다.");
+    if (car) {
+      add(car.보관소 ? "ok" : "warn", car.보관소 ? `보관 장소: ${car.보관지역} (주차장·보관소)` : `보관 장소: ${car.보관지역 || "확인 안 됨"}`,
+        car.보관소 ? "집행관이 차를 확보해 보관 중입니다. 보관료는 낙찰자가 낼 수 있습니다." : "주차장이 아닐 수 있습니다. 차가 실제로 있는지, 인도받을 수 있는지 먼저 확인하세요.");
+      if (car.연식) add(new Date().getFullYear() - car.연식 >= 10 ? "warn" : "info", `${car.연식}년식${car.연료 ? ", " + car.연료 : ""}`, "10년이 넘은 차는 수리비가 커서 회수율을 낮게 잡으세요.");
+      if (/형식적|청산/.test(car.사건 || "")) add("info", car.사건, "회사 청산 등 형식적 경매입니다. 법인 차량이라 관리 상태가 제각각입니다.");
+    } else add("warn", "차종·연식 정보가 아직 없습니다", "분석기에서 vehicles.py 를 실행하면 채워집니다.");
+    if (bigo) add("info", "법원 비고", bigo);
+    const check = ["감정평가서의 사진·주행거리·외관 상태를 봅니다.", "차량번호로 보험개발원 카히스토리에서 사고·침수 이력을 조회합니다(유료).",
+      "보관 장소에 가서 차가 있는지, 열쇠가 있는지 확인합니다.", "대금을 낸 뒤 집행관(보관인)에게 차를 인도받고, 15일 안에 이전등록을 합니다. 취득세 7%와 공채 매입이 이때 나갑니다.",
+      "되팔 곳(중고차 매매상 매입가)을 입찰 전에 미리 물어봅니다. 개인이 1년에 여러 대를 사고팔면 사업자 등록 대상입니다."];
+    return { level: it.some(i => i[0] === "bad") ? "bad" : it.some(i => i[0] === "warn") ? "warn" : "ok", items: it, check };
+  }
+  const has = re => re.test(bigo);
+  if (r[24]) add("ok", "임차인이 대항력을 포기했습니다", "보증기관(HUG 등)이 대항력을 포기해서 매수인이 떠안을 보증금이 없습니다.");
+  if (has(/유치권/)) add("bad", "유치권 신고", "공사대금 등을 이유로 점유하는 사람이 있습니다. 성립하면 그 돈을 낙찰자가 떠안습니다.");
+  if (has(/법정지상권/)) add("bad", "법정지상권", "토지와 건물 주인이 달라질 수 있어 사용·처분이 막힐 수 있습니다.");
+  if (has(/가등기/)) add("bad", "가등기 언급", "선순위 소유권이전청구권 가등기면 낙찰 후 소유권을 잃을 수 있습니다.");
+  if (has(/가처분/)) add("bad", "가처분 언급", "선순위 가처분, 또는 건물철거·토지인도 가처분이면 후순위라도 인수합니다.");
+  if (!r[24] && has(/대항할\s*수\s*있는|대항력\s*있는|대항력이\s*있는|인수/)) add("bad", "인수할 보증금·권리 가능성", "법원이 매수인 인수 가능성을 적어 두었습니다. 그 금액만큼 입찰가를 낮춰야 합니다.");
+  if (has(/대지권\s*미등기|대지권\s*없음/)) add("warn", "대지권 문제", "토지 지분 없이 건물만 사는 것일 수 있습니다. 대출과 매도가 어렵습니다.");
+  if (has(/위반\s*건축물/)) add("warn", "위반건축물", "이행강제금이 나오고 대출이 안 될 수 있습니다.");
+  if (r[19]) add("warn", "지분 매각", "공유자 우선매수로 낙찰을 뺏길 수 있고, 현금화하려면 협상이나 공유물분할 소송이 필요합니다.");
+  if (r[25]) add("warn", "재매각 물건", "이전 낙찰자가 잔금을 포기했습니다(보증금 20%). 권리 문제나 시세 착오가 있었는지 먼저 찾으세요.");
+  if (x.defect) add("warn", `토지 하자: ${x.defect}`, "값이 크게 깎이고 되팔기 어렵습니다.");
+  if (x.trap) add("warn", "과다유찰", "최저가가 감정가의 25% 미만입니다. 감정가가 부풀려졌거나 숨은 하자가 있을 수 있습니다.");
+  else if (x.long) add("warn", "장기유찰", `${r[17]}회째입니다. 여러 번 외면받은 이유가 있습니다.`);
+  if (info) {
+    const k = info.관계인 || {}, n = w => Object.entries(k).filter(([a]) => a.includes(w)).reduce((s, [, v]) => s + v, 0);
+    if (/강제/.test(info.사건)) add("warn", "강제경매", "판결 등으로 시작된 경매입니다. 말소기준권리가 근저당이 아니라 가압류·압류일 수 있어 등기부로 직접 확인해야 합니다.");
+    else if (/임의/.test(info.사건)) add("info", "임의경매", "근저당을 실행한 경매입니다. 보통 그 근저당이 말소기준권리입니다.");
+    else if (info.사건) add("warn", info.사건, "공유물분할·청산 같은 형식적 경매는 인수되는 권리가 있을 수 있어 등기부 전체를 봐야 합니다.");
+    if (info.청구액 && info.청구액 < r[11] * 0.05) add("warn", `청구액 ${man(info.청구액)}`, "감정가에 비해 빚이 작습니다. 채무자가 갚으면 경매가 취하될 수 있어 준비 비용만 날릴 수 있습니다.");
+    const ten = n("임차인"), lease = n("임차권"), js = n("전세권"), gd = n("가등기"), gc = n("가처분"), yc = n("유치권");
+    if (ten && !r[24]) add("warn", `임차인 ${ten}명`, "전입일이 말소기준권리보다 빠르면 보증금 중 배당받지 못한 금액을 떠안습니다. 매각물건명세서에서 전입일과 배당요구를 확인하세요.");
+    if (lease) add(r[24] ? "info" : "bad", `임차권등기 ${lease}건`, "보증금을 못 돌려받고 이사 간 임차인이 있다는 뜻입니다. 선순위면 보증금 전액을 인수합니다.");
+    if (js) add("warn", `전세권자 ${js}명`, "선순위 전세권이 배당요구를 안 하면 보증금을 인수합니다.");
+    if (gd) add("bad", `가등기권자 ${gd}명`, "이해관계인에 가등기권자가 있습니다. 선순위인지 등기부로 꼭 확인하세요.");
+    if (gc) add("bad", `가처분권자 ${gc}명`, "이해관계인에 가처분권자가 있습니다. 선순위이거나 철거 가처분이면 인수합니다.");
+    if (yc) add("bad", `유치권자 ${yc}명`, "유치권 신고인이 있습니다.");
+    const mort = n("근저당") + n("저당") + n("가압류") + n("압류");
+    if (mort) add("info", "근저당·가압류·압류 등", "말소기준권리 뒤의 담보·압류는 매각으로 모두 지워집니다.");
+    if (info.중복) add("info", `중복·병합 사건 ${info.중복}건`, "다른 채권자도 경매를 신청했습니다. 앞 사건이 취하돼도 경매가 이어집니다.");
+  } else add("info", "이해관계인 정보가 아직 없습니다", "분석기에서 rights.py 를 실행하면 임차인·가등기·가처분 여부가 채워집니다.");
+  const serious = it.some(i => i[0] === "bad" || i[0] === "warn");
+  if (!serious && info) add("ok", "자동 판독으로는 큰 위험 신호가 없습니다", "그래도 아래 서류 확인은 꼭 하세요.");
+  const check = [
+    "등기부등본: 근저당·가압류·압류·담보가등기·경매개시결정 중 가장 빠른 날짜가 말소기준권리입니다. 그보다 앞선 권리는 낙찰자가 떠안습니다.",
+    "매각물건명세서(기일 1주 전 공개): 임차인 전입일이 말소기준일보다 빠른지, 배당요구를 했는지, '매수인이 인수하는 권리' 칸을 봅니다.",
+    "전입세대 열람과 현황조사서로 실제로 누가 살고 있는지 확인합니다.",
+    "관리비 체납: 공용부분 3년치는 낙찰자가 냅니다. 관리사무소에 물어보세요.",
+    "현장: 누수·하자, 주변 급매가와 실거래가를 직접 확인합니다.",
+    "정밀 분석: 분석기 2_run 에 사건번호를 넣으면 명세서를 읽어 말소기준권리·인수금액·최대 입찰가 보고서를 만듭니다.",
+  ];
+  return { level: it.some(i => i[0] === "bad") ? "bad" : serious ? "warn" : info ? "ok" : "none", items: it, check };
+}
+function rightsHTML(x) {
+  const R = rightsOf(x);
+  const head = { bad: ["위험", "떠안을 수 있는 권리나 큰 하자가 보입니다. 서류로 풀리지 않으면 입찰하지 마세요."],
+                 warn: ["주의", "확인할 것이 있습니다. 아래 항목을 서류로 확인한 뒤 입찰가에 반영하세요."],
+                 ok: ["무난", "자동 판독으로는 큰 위험이 없습니다."],
+                 none: ["확인 전", "이해관계인 정보가 없어 자동 판독을 다 하지 못했습니다. 아래 서류를 직접 확인하세요."] }[R.level];
+  const LV = { bad: "위험", warn: "주의", ok: "좋음", info: "참고" };
+  return `<div class="risk ${R.level}"><b>${head[0]}</b><span>${head[1]}</span></div>
+    <ul class="ritems">${R.items.map(([lv, t, d]) => `<li><span class="lv ${lv}">${LV[lv]}</span><span>${esc(t)}<small>${esc(d)}</small></span></li>`).join("")}</ul>
+    <div class="sec-t">입찰 전에 직접 확인할 것</div>
+    <ol class="check">${R.check.map(c => `<li>${esc(c)}</li>`).join("")}</ol>
+    <p class="sh-sub">법원 비고와 이해관계인 목록으로 자동 판독한 결과입니다. 말소기준권리 날짜와 임차인 전입일은 서류로만 확정됩니다.</p>`;
+}
+
+// 주변 낙찰 사례
+function compsHTML(x) {
+  const r = x.r, near = r[26] || [], S = r[27], mkt = r[5] === "자동차" ? "" : marketHTML(r[30], r[5]);
+  if (!near.length) return mkt + `<div class="empty">비슷한 낙찰 사례가 아직 없습니다. 3_collect 를 매주 돌리면 쌓입니다.</div>`;
+  const myRate = x.inp.price / r[11] * 100, saleRate = x.inp.sale / r[11] * 100;
+  const label = r[5] === "기타" ? "상가·기타" : r[5];
+  const max = Math.max(120, myRate, saleRate, S[2]) * 1.05, pos = v => `${Math.min(100, v / max * 100)}%`;
+  let judge = "";
+  if (S[1] >= 3) {
+    const d = myRate - S[2];
+    judge = d > 10 ? `예상 낙찰가(감정가의 ${myRate.toFixed(0)}%)가 주변 중앙값보다 ${d.toFixed(0)}%p 높습니다. 이 물건만 특별히 인기 있을 이유가 없다면 낙찰가를 더 낮게 볼 수 있습니다.`
+      : d < -10 ? `예상 낙찰가(감정가의 ${myRate.toFixed(0)}%)가 주변 중앙값보다 ${(-d).toFixed(0)}%p 낮습니다. 실제 경쟁은 더 셀 수 있으니 입찰가를 너무 낮게 쓰면 떨어집니다.`
+      : `예상 낙찰가(감정가의 ${myRate.toFixed(0)}%)가 주변 낙찰 수준과 비슷합니다.`;
+  }
+  return mkt + `<div class="sec-t">경매 낙찰 수준</div><div class="note"><b>${esc(S[0])} ${esc(label)}</b> 최근 낙찰 ${S[1]}건: 감정가 대비 <b>${S[2]}%</b>(중앙값), 최저가의 ${S[3]}배에 낙찰됐습니다.</div>
+    <div class="bar" aria-hidden="true"><i class="md" style="left:${pos(S[2])}"></i><i class="me" style="left:${pos(myRate)}"></i></div>
+    <div class="legend"><span class="md">주변 중앙값 ${S[2]}%</span><span class="me">이 물건 예상 ${myRate.toFixed(0)}%</span><span>팔 가격 가정 ${saleRate.toFixed(0)}%</span></div>
+    ${judge ? `<p class="sh-sub" style="margin-top:8px">${esc(judge)}</p>` : ""}
+    <div class="sec-t">최근 낙찰 사례<small>가까운 곳부터</small></div>
+    <table class="ctable"><thead><tr><th>날짜</th><th>위치</th><th>감정가</th><th>낙찰가</th><th>낙찰가율</th></tr></thead><tbody>
+    ${near.map(c => `<tr><td>${esc(fmtD(c[0]).slice(2))}</td><td>${esc(c[1])}<small>${esc(c[6])}${c[5] ? ", " + c[5] + "㎡" : ""}</small></td>
+      <td>${short(c[2])}</td><td>${short(c[3])}<small>유찰 ${c[4]}회</small></td><td><b>${(c[3] / c[2] * 100).toFixed(0)}%</b></td></tr>`).join("")}
+    </tbody></table>
+    <p class="sh-sub">법원 매각결과에서 같은 종류로 낙찰된 물건입니다. 시세(실거래가)가 아니라 경매 낙찰가라서, 팔 가격은 실거래가로 다시 확인하세요.</p>`;
+}
+
+const TABS = [["money", "돈 계산"], ["plan", "수익화 전략"], ["rights", "권리분석"], ["comps", "주변 낙찰"]];
+let sheetTab = store.get("tab", "money");
+function sheetHTML(c, ent, head, closable, redeposit, parts) {
+  const tabs = TABS.filter(([k]) => k === "money" || parts[k]);
+  const tab = tabs.some(([k]) => k === parts.tab) ? parts.tab : "money";
+  const body = tab === "money" ? moneyHTML(c, ent, redeposit) : parts[tab]();
+  return `
+    ${closable ? `<div class="closer"><b>정산서</b><button type="button" class="btn" data-close>닫기</button></div>` : ""}
+    <div class="in">
+      ${head}
+      <div class="stabs" role="tablist">${tabs.map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}">${t}${k === "rights" && parts.risk ? `<span class="dot ${parts.risk}"></span>` : ""}</button>`).join("")}</div>
+      ${body}
+      <div class="sh-actions" data-actions></div>
+    </div>`;
+}
+
+function planOpt(cat, mk) {
+  const k = RESI.includes(cat) ? cat : "기타";
+  const o = { rentYield: R.rentYield[k] ?? 0, jeonsePct: R.jeonsePct[k] ?? 0, depositPct: R.depositPct, holdMonths: R.holdMonths,
+              short: RESI.includes(cat) ? Object.assign({}, S33) : null };
+  if (mk?.월세) Object.assign(o, { rentDeposit: mk.월세[0], rentMonthly: mk.월세[1], rentSrc: `주변 실거래 월세 중앙값(${mk.월세[3]} ${mk.월세[2]}건)` });
+  if (mk?.전세 && RESI.includes(cat)) Object.assign(o, { jeonse: mk.전세[0], jeonseSrc: `주변 실거래 전세 중앙값(${mk.전세[2]} ${mk.전세[1]}건)` });
+  return o;
+}
+function marketHTML(mk, cat) {
+  if (!RESI.includes(cat)) return `<p class="sh-sub" style="margin-top:14px">상가·토지는 국토부 전월세 실거래 자료가 없어 월세는 가정값으로 계산합니다.</p>`;
+  if (!mk) return `<div class="note" style="margin-top:14px">주변 매매·전월세 실거래가 아직 없습니다. 분석기에서 market.py 를 실행하세요(전월세는 공공데이터포털 활용신청이 필요합니다).</div>`;
+  const row = (k, v, sub) => `<li><span class="op"></span><span class="k">${k}</span><span class="v">${v}</span><span class="why">${esc(sub)}</span></li>`;
+  return `<div class="sec-t">주변 실거래 시세<small>최근 6개월, 비슷한 면적</small></div><ul class="ledger">
+    ${mk.매매 ? row("매매 중앙값", man(mk.매매[0]), `${mk.매매[2]} ${mk.매매[1]}건`) : row("매매", "자료 없음", "")}
+    ${mk.전세 ? row("전세 중앙값", man(mk.전세[0]), `${mk.전세[2]} ${mk.전세[1]}건`) : row("전세", "자료 없음", "")}
+    ${mk.월세 ? row("월세 중앙값", `${man(mk.월세[0])} / 월 ${man(mk.월세[1])}`, `보증금 / 월세, ${mk.월세[3]} ${mk.월세[2]}건`) : row("월세", "자료 없음", "")}
+  </ul>`;
+}
+function openSheet(i, user) {
+  const x = calc[i]; if (!x) return;
+  selected = i;
+  const c = E.compare(x.inp, true);
+  const ent = sheetEntity && c.results[sheetEntity] ? sheetEntity : c.best;
+  const r = x.r, car = r[29];
+  const where = r[5] === "자동차" ? `${r[2]} ${r[3]}${r[4] > 1 ? "-" + r[4] : ""}${car?.보관지역 ? ", 보관 " + car.보관지역 : ""}` : `${r[2]} ${r[3]}${r[4] > 1 ? "-" + r[4] : ""}`;
+  const head = `<p class="sh-title">${esc(r[10])}</p>
+    <div class="sh-sub">${esc(where)}, 다음 기일 ${esc(fmtD(r[1]))}(추정), ${r[17]}회째 유찰 뒤 매각</div>
+    <div class="sh-sub">감정가 ${man(r[11])}, 최저가 ${man(r[12])}, 예상 낙찰가 ${man(x.inp.price)} (비슷한 사례 ${esc(r[15])} ${r[16]}건, 매각 확률 ${r[14]}%)</div>
+    <div class="sh-sub">팔 가격 ${man(x.inp.sale)}${r[30]?.매매 && !r[19] ? ` (주변 실거래 매매 중앙값 ${man(r[30].매매[0])}, ${esc(r[30].매매[2])} ${r[30].매매[1]}건)` : ""}, ${x.inp.months}개월 보유로 가정</div>
+    <div class="verdict"><span class="g g${x.v.grade}">${x.v.grade}</span><span>${esc(x.v.text)}</span></div>
+    ${r[22] && r[5] !== "자동차" ? `<div class="note">${esc(r[22])}</div>` : ""}`;
+  const risk = rightsOf(x).level;
+  const sh = $("#sheet");
+  sh.innerHTML = sheetHTML(c, ent, head, true, x.inp.redeposit, {
+    tab: sheetTab, risk,
+    plan: () => marketHTML(r[30], r[5]) + planHTML(E.plans(x.inp, planOpt(r[5], r[30])), r[19] ? "지분은 임대하기 어려워 단기 매도(협상·분할)만 계산했습니다." : r[5] === "토지" ? "토지는 임대 수익이 작아 단기 매도만 계산했습니다." : r[5] === "자동차" ? "차량은 되팔기만 계산했습니다." : ""),
+    rights: () => rightsHTML(x), comps: () => compsHTML(x),
+  });
+  sh.querySelector("[data-actions]").innerHTML = `<button type="button" class="btn primary" data-tocalc>이 물건으로 직접 계산</button>`;
+  $$("#rows .row").forEach(b => b.setAttribute("aria-pressed", +b.dataset.i === i));
+  if (user && matchMedia("(max-width:1020px)").matches) showSheet(true);
+  if (user) sh.scrollTop = 0;
+}
+function showSheet(on) {
+  const sh = $("#sheet"); sh.classList.toggle("open", on);
+  let s = document.querySelector(".scrim");
+  if (on && !s) { s = document.createElement("div"); s.className = "scrim"; s.addEventListener("click", () => showSheet(false)); document.body.appendChild(s); }
+  if (!on && s) s.remove();
+  document.body.style.overflow = on ? "hidden" : "";
+  if (on) sh.querySelector("[data-close]")?.focus();
+}
+$("#sheet").addEventListener("click", e => {
+  const seg = e.target.closest(".seg button");
+  if (seg) { sheetEntity = seg.dataset.e; openSheet(selected, false); return; }
+  const tb = e.target.closest("[data-tab]");
+  if (tb) { sheetTab = tb.dataset.tab; store.set("tab", sheetTab); openSheet(selected, false); return; }
+  if (e.target.closest("[data-close]")) { showSheet(false); return; }
+  if (e.target.closest("[data-tocalc]")) toCalc(calc[selected]);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") showSheet(false); });
+
+// 직접 계산
+const F = $("#cf"), fv = n => F.elements[n];
+function toCalc(x) {
+  const set = (n, v) => { const el = fv(n); if (el.type === "checkbox") el.checked = !!v; else el.value = v; };
+  set("type", x.inp.type); set("sido", ["서울특별시","경기도","인천광역시"].includes(x.inp.sido) ? x.inp.sido : "지방");
+  set("sigungu", x.inp.sigungu); set("area", x.inp.area); set("minBid", Math.round(x.inp.minBid)); set("price", Math.round(x.inp.price));
+  set("sale", Math.round(x.inp.sale)); set("months", x.inp.months); set("ltv", ""); set("repairs", x.inp.repairs);
+  set("share", x.inp.share); set("cheapHouse", x.inp.cheapHouse); set("redeposit", x.inp.redeposit);
+  const po = planOpt(x.r[5], x.r[30]); set("rentYield", po.rentYield); set("jeonsePct", po.jeonsePct); set("depositPct", po.depositPct); set("holdMonths", po.holdMonths);
+  set("rentMonthly", po.rentMonthly || ""); set("rentDeposit", po.rentDeposit || ""); set("jeonse", po.jeonse || ""); set("short33", !!po.short);
+  set("holdMonthly", x.inp.holdMonthly ?? 15);
+  showSheet(false); view("calc"); runCalc(); window.scrollTo(0, 0);
+}
+let calcEntity = null;
+function runCalc() {
+  const num = n => fv(n).value === "" ? undefined : +fv(n).value;
+  const inp = {
+    type: fv("type").value, sido: fv("sido").value, sigungu: fv("sigungu").value, area: num("area"),
+    minBid: num("minBid"), price: num("price"), sale: num("sale"), months: num("months"), ltv: num("ltv"),
+    repairs: num("repairs"), holdMonthly: num("holdMonthly"), buyCost: num("buyCost"), sellFee: num("sellFee"),
+    prepay: num("prepay"), vatBuild: num("vatBuild"), corpFixed: num("corpFixed"),
+    share: fv("share").checked, cheapHouse: fv("cheapHouse").checked, idleLand: fv("idleLand").checked,
+    dense: fv("dense").checked, redeposit: fv("redeposit").checked,
+    housesOwned: C.houses, rate: C.rate, otherIncome: C.other,
+  };
+  const out = $("#calcSheet");
+  if (!inp.price || !inp.sale || !inp.months) { out.innerHTML = `<div class="empty">낙찰가, 팔 가격, 보유 기간을 넣으면 정산서가 나옵니다.</div>`; return; }
+  const c = E.compare(inp, true);
+  const ent = calcEntity && c.results[calcEntity] ? calcEntity : c.best, b = c.results[ent];
+  const head = `<p class="sh-title">직접 계산한 정산서</p>
+    <div class="sh-sub">${b.regulated ? "규제지역" : "비규제지역"}, ${b.capital ? "수도권" : "비수도권"}, 보유 주택 ${C.houses}채 기준</div>
+    <div class="verdict"><span class="g g${b.verdict.grade}">${b.verdict.grade}</span><span>${esc(b.verdict.text)}</span></div>`;
+  const po = { rentYield: num("rentYield") || 0, depositPct: num("depositPct") || 0, jeonsePct: num("jeonsePct") || 0, holdMonths: num("holdMonths") || 25,
+               rentMonthly: num("rentMonthly") || 0, rentDeposit: num("rentDeposit") || 0, jeonse: num("jeonse") || 0,
+               rentSrc: "직접 넣은 월세", jeonseSrc: "직접 넣은 전세금", short: fv("short33").checked ? Object.assign({}, S33) : null };
+  out.innerHTML = sheetHTML(c, ent, head, false, inp.redeposit, { tab: calcTab, plan: () => planHTML(E.plans(inp, po)) });
+}
+let calcTab = "money";
+F.addEventListener("input", runCalc); F.addEventListener("change", runCalc);
+$("#calcSheet").addEventListener("click", e => {
+  const s = e.target.closest(".seg button"); if (s) { calcEntity = s.dataset.e; runCalc(); return; }
+  const t = e.target.closest("[data-tab]"); if (t) { calcTab = t.dataset.tab; runCalc(); } });
+
+// 보기 전환 (#list, #calc, #doc)
+function view(v) {
+  $$(".nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === v));
+  $("#listView").hidden = v !== "list"; $("#calcView").hidden = v !== "calc"; $("#docView").hidden = v !== "doc";
+  if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
+}
+$$(".nav button").forEach(b => b.addEventListener("click", () => view(b.dataset.v)));
+addEventListener("hashchange", () => { const v = location.hash.slice(1); if (["list","calc","doc"].includes(v)) view(v); });
+
+// 데이터 받기
+(async () => {
+  let data = window.__ROWS__ ? { rows: window.__ROWS__, meta: window.__META__ || {} } : null;
+  if (!data) {
+    try { data = await (await fetch("rows.json", { cache: "no-store" })).json(); }
+    catch { $("#sub").textContent = "rows.json 을 읽지 못했습니다. 분석기에서 invest.py 를 실행했는지 확인하세요."; data = { rows: [], meta: {} }; }
+  }
+  ROWS = data.rows || []; META = data.meta || {};
+  $("#sub").textContent = `법원경매 매각결과 ${fmtD(META.기간?.[0])} ~ ${fmtD(META.기간?.[1])} 기준, ${fmtD(META.만든날)}에 만듦, 세법·대출 규칙 ${E.RULES.asOf}`;
+  const last = META.기간 ? new Date(+META.기간[1].slice(0,4), +META.기간[1].slice(4,6) - 1, +META.기간[1].slice(6)) : null;
+  const age = last ? Math.round((Date.now() - last) / 864e5) : 0;
+  if (age > 10) { const el = $("#stale"); el.hidden = false; el.textContent = `마지막 데이터가 ${age}일 전입니다. 분석기에서 3_collect 를 실행해 새로 받으세요.`; }
+  const sel = $("#fSido");
+  [...new Set(ROWS.map(r => r[7]).filter(Boolean))].sort().forEach(s => sel.add(new Option(s, s)));
+  recompute(); runCalc();
+  const v = location.hash.slice(1); view(["list","calc","doc"].includes(v) ? v : "list");
+})();
+}
+</script>
+</body></html>
