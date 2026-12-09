@@ -248,11 +248,11 @@ details.calc .ledger{margin-top:6px}
       <div class="frow">
         <select id="fSido" aria-label="지역"><option value="">전국</option></select>
         <select id="fGrade" aria-label="등급">
-          <option value="B">B등급 이상</option><option value="A">A등급만</option><option value="C">C등급 이상</option><option value="">모든 등급</option>
+          <option value="" selected>모든 등급</option><option value="A">A등급만</option><option value="B">B등급 이상</option><option value="C">C등급 이상</option>
         </select>
         <select id="fSort" aria-label="정렬">
-          <option value="net">손에 쥐는 돈 많은 순</option><option value="annual">연환산 수익률 높은 순</option>
-          <option value="cash">최소 현금 적은 순</option><option value="tax">세금 적은 순</option><option value="next">기일 빠른 순</option>
+          <option value="cash" selected>최소 현금 적은 순</option><option value="net">손에 쥐는 돈 많은 순</option>
+          <option value="annual">연환산 수익률 높은 순</option><option value="tax">세금 적은 순</option><option value="next">기일 빠른 순</option>
         </select>
         <input type="search" id="fq" placeholder="주소나 사건번호로 찾기">
       </div>
