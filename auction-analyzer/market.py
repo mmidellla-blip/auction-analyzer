@@ -6,6 +6,7 @@
 필요한 공공데이터포털(data.go.kr) 활용신청 — config.txt 의 API_KEY 하나로 모두 씁니다:
   매매  : 아파트 RTMSDataSvcAptTrade, 연립다세대 RTMSDataSvcRHTrade, 오피스텔 RTMSDataSvcOffiTrade, 단독다가구 RTMSDataSvcSHTrade
   전월세: 아파트 RTMSDataSvcAptRent,  연립다세대 RTMSDataSvcRHRent,  오피스텔 RTMSDataSvcOffiRent,  단독다가구 RTMSDataSvcSHRent
+  상가  : 상업업무용 매매 RTMSDataSvcNrgTrade (전월세 자료는 없음. 호수로 나뉜 집합상가만, 같은 층 구분·비슷한 면적끼리 비교)
 신청이 안 된 서비스는 건너뛰고 마지막에 목록을 알려 줍니다.
 
     python market.py
@@ -29,7 +30,17 @@ SVC = {   # 분류: (매매, 전월세, 이름 태그, 면적 태그)
     "빌라": ("RTMSDataSvcRHTrade", "RTMSDataSvcRHRent", "mhouseNm", "excluUseAr"),
     "오피스텔": ("RTMSDataSvcOffiTrade", "RTMSDataSvcOffiRent", "offiNm", "excluUseAr"),
     "주택": ("RTMSDataSvcSHTrade", "RTMSDataSvcSHRent", "", "totalFloorAr"),
+    "기타": ("RTMSDataSvcNrgTrade", None, "buildingUse", "buildingAr"),      # 상가·근린시설. 전월세 서비스 없음
 }
+
+
+def floor_of(text):
+    """층 구분: 'B' 지하, '1' 1층, 'U' 2층 이상, '' 모름. 상가는 층에 따라 값이 크게 달라서 같은 구분끼리만 비교합니다."""
+    t = str(text or "")
+    if re.search(r"지하|지층|(?<![A-Za-z])B\d|^-\d", t):
+        return "B"
+    m = re.search(r"(?<!\d)(\d+)\s*층", t) or re.fullmatch(r"\s*(\d+)\s*", t)
+    return ("1" if int(m.group(1)) == 1 else "U") if m else ""
 
 
 def months(n=MONTHS):
@@ -108,6 +119,11 @@ def slim(kind, svc, items):
         if (it.get("cdealType") or "").upper() == "O":       # 해제된 거래
             continue
         base = [it.get("umdNm", ""), it.get(name, "") if name else "", num(it.get(area))]
+        if kind == "기타":                                   # [동, 용도, 건물면적, 금액, 층 구분, 집합 여부]. 지분 거래는 뺌
+            if (it.get("shareDealingType") or "").strip():
+                continue
+            out.append(base + [num(it.get("dealAmount")), floor_of(it.get("floor")), 1 if "집합" in (it.get("buildingType") or "") else 0])
+            continue
         if svc == rent:
             out.append(base + [num(it.get("deposit")), num(it.get("monthlyRent"))])
         else:
@@ -128,7 +144,7 @@ def main():
     CACHE.mkdir(parents=True, exist_ok=True)
     yms, cur = months(), months(2)              # 이번 달·지난달은 신고가 계속 들어와서 매번 다시 받음
     denied = set()
-    jobs = [(k, s, svc, ym) for k, s in want for svc in SVC[k][:2] for ym in yms]
+    jobs = [(k, s, svc, ym) for k, s in want for svc in SVC[k][:2] if svc for ym in yms]
     jobs = [j for j in jobs if j[3] in cur or not (CACHE / f"{j[2]}_{j[1]}_{j[3]}.json").exists()]
     print(f"시군구·종류 {len(want)}곳, 받을 것 {len(jobs)}건")
     for n, (kind, sgg, svc, ym) in enumerate(jobs, 1):
@@ -178,6 +194,8 @@ class Market:
             return None
         trade, rent = SVC[kind][:2]
         area, dong = r["면적"] or 0, r.get("동") or ""
+        if kind == "기타":
+            return self.shop(r, trade, sgg, area, dong)
         bld = re.sub(r"\s|아파트$", "", r.get("건물명") or "")
 
         def pick(rows):
@@ -209,6 +227,21 @@ class Market:
         if xs:
             out["월세"] = [round(med([x[3] for x in xs])), round(med([x[4] for x in xs])), len(xs), sc]
         return out or None
+
+
+    def shop(self, r, trade, sgg, area, dong):
+        """집합상가(호수로 나뉜 상가)만: 같은 층 구분, 면적 ±25%, 같은 동 → 시군구 순으로 3건 이상인 첫 범위의 매매 중앙값"""
+        addr = r.get("주소") or ""
+        if not area or not re.search(r"\d\s*호", addr):          # 건물 통째·공장 등은 비교할 거래를 고르기 어려워 가정값 그대로
+            return None
+        fl = floor_of(addr)
+        rows = [x for x in self.data.get((trade, sgg), []) if len(x) >= 6 and x[5] and x[2] and abs(x[2] - area) <= area * 0.25
+                and (not fl or not x[4] or x[4] == fl)]
+        label = {"B": "지하", "1": "1층", "U": "2층 이상"}.get(fl, "")
+        for name, xs in ((dong, [x for x in rows if x[0] == dong]) if dong else ("", []), (r["시군구"], rows)):
+            if len(xs) >= 3:
+                return {"매매": [round(sorted(x[3] for x in xs)[len(xs) // 2]), len(xs), " ".join(v for v in (name, label, "상가") if v)]}
+        return None
 
 
 if __name__ == "__main__":

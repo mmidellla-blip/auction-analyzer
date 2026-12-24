@@ -65,6 +65,7 @@
     auction-site\photos 에 넣습니다. 한 번에 400건까지(1건 3~7초), 전체 2,000장까지만 두고 후보에서 빠진 사건은 지웁니다.
     법원 사이트에 사진이 아직 없는 사건은 종류 그림으로 나오고 며칠 뒤에 다시 받아 봅니다. 더 받으려면: .venv\Scripts\python photos.py 1000
     (사진을 줄이는 데 pillow 가 필요합니다. 없으면: .venv\Scripts\python -m pip install pillow)
+  - 상가(집합상가) 매매 시세는 공공데이터포털에서 "상업업무용 부동산 매매 실거래가"(RTMSDataSvcNrgTrade)를 활용신청하면 market.py 가 받아 옵니다.
   - rights.py 는 후보 사건마다 1초 정도 걸려 처음엔 1시간 가까이 걸립니다. 한 번 받은 사건은 다시 받지 않습니다.
     지분 매각 사건은 공유자 수를 보려고 먼저, 하자와 상관없이 모두 조회합니다.
   - 따로 만들 때: .venv\Scripts\python invest.py

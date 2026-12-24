@@ -562,6 +562,8 @@
       return { grade: "D", text: `최저가가 감정가의 ${A.trap}% 미만입니다. 감정가를 믿기 어렵거나 숨은 하자가 있을 수 있습니다.` };
     if (r[17] >= A.long && g > GRADE_RANK.C)
       return { grade: "C", text: `${r[17]}회째 유찰된 물건입니다. 여러 번 외면받은 이유부터 찾으세요.` };
+    if (r[5] === "기타" && !(r[30]?.매매?.[1] >= 3) && g > GRADE_RANK.C)      // 상가: 실거래 근거 없이 팔 가격을 가정했으면 C까지만
+      return { grade: "C", text: "팔 가격이 가정입니다. 상가는 실거래 자료가 없어서, 받을 수 있는 월세를 현장에서 확인하기 전에는 이 수익을 믿지 마세요." };
     return b.verdict;
   }
 
@@ -1245,6 +1247,23 @@ function moneyHTML(c, ent, redeposit) {
 }
 
 // 수익화 전략 비교 (단기 매도 / 월세 / 전세)
+// 상가: 되팔기 대신 '월세를 얼마 받아야 이 값이 맞는지' 거꾸로 보기
+function rentBackHTML(x) {
+  const b = x.b, d = x.inp, cost = d.price + b.acq + b.buyCost + d.repairs, won = v => Math.round(v).toLocaleString("ko-KR") + "만";
+  const need = p => cost * p / 100 / 12, interest = b.loan * C.rate / 100 / 12, sellRent = d.sale * 6 / 100 / 12;
+  const row = (k, v, sub) => `<li><span class="op"></span><span class="k">${k}</span><span class="v">${v}</span><span class="why">${esc(sub)}</span></li>`;
+  return `<div class="sec-t">월세로 거꾸로 보기<small>상가는 월세가 값을 정합니다</small></div>
+    <div class="note">이 상가의 수익은 <b>팔 가격 ${man(d.sale)}</b>을 가정한 계산입니다. ${x.r[30]?.매매?.[1] >= 3 ? `주변 상가 매매 실거래(${esc(x.r[30].매매[2])} ${x.r[30].매매[1]}건, 중앙값 ${man(x.r[30].매매[0])})를 넘지 않게 잡았습니다.` : "실거래 자료가 없어서 감정가와 낙찰가 비율로 잡았습니다."} 실제로는 받을 수 있는 월세가 값을 정하니, 아래 숫자를 현장에서 확인하세요.</div>
+    <ul class="ledger">
+      ${row("사는 데 드는 돈", man(cost), "예상 낙찰가 + 취득세·등기비 + 수리비")}
+      ${row("연 5%가 되는 월세", "월 " + won(need(5)), "이보다 낮으면 예금·대출 이자만도 못합니다")}
+      ${row("연 6%가 되는 월세", "월 " + won(need(6)), "지방·동네 상가를 사는 사람이 보통 바라는 수준")}
+      ${row("연 7%가 되는 월세", "월 " + won(need(7)), "공실 위험이 있는 상가라면 이 정도는 받아야 합니다")}
+      ${b.loan > 0 ? row("대출 이자", "월 " + won(interest), `대출 ${man(b.loan)}, 금리 ${C.rate}%. 월세가 이보다 낮으면 매달 내 돈이 나갑니다`) : ""}
+      ${row("가정한 값에 팔리려면", "월 " + won(sellRent), `사는 사람이 연 6%를 바란다고 볼 때 ${man(d.sale)}에 팔리는 월세`)}
+    </ul>
+    <p class="sh-sub">보증금과 공실 기간은 뺀 단순 계산입니다. 현황조사서와 매각물건명세서에 지금 임차인의 보증금·월세가 적혀 있으면 그 숫자와 비교하고, 비어 있으면 같은 건물 다른 호실의 월세를 중개업소 두 곳 이상에 물어보세요. 연 5·6·7%는 흔히 쓰는 기준이고 지역마다 다릅니다.</p>`;
+}
 function planHTML(P, why) {
   const best = P.plans.find(p => p.key === P.best);
   const rows = P.plans.map(p => `<tr class="${p.key === P.best ? "best" : ""}">
@@ -1624,7 +1643,8 @@ function planOpt(cat, mk) {
   return o;
 }
 function marketHTML(mk, cat) {
-  if (!RESI.includes(cat)) return `<p class="sh-sub" style="margin-top:14px">상가·토지는 국토부 전월세 실거래 자료가 없어 월세는 가정값으로 계산합니다.</p>`;
+  if (!RESI.includes(cat)) return (cat === "기타" && mk?.매매 ? `<div class="sec-t">주변 상가 매매 실거래<small>최근 6개월, 같은 층 구분·비슷한 면적</small></div><ul class="ledger"><li><span class="op"></span><span class="k">매매 중앙값</span><span class="v">${man(mk.매매[0])}</span><span class="why">${esc(mk.매매[2])} ${mk.매매[1]}건. 상가는 위치·업종에 따라 값 차이가 커서 참고용입니다.</span></li></ul>` : "")
+    + `<p class="sh-sub" style="margin-top:14px">상가·토지는 국토부 전월세 실거래 자료가 없어 월세는 가정값으로 계산합니다.</p>`;
   if (!mk) return `<div class="note" style="margin-top:14px">주변 매매·전월세 실거래가 아직 없습니다. 분석기에서 market.py 를 실행하세요(전월세는 공공데이터포털 활용신청이 필요합니다).</div>`;
   const row = (k, v, sub) => `<li><span class="op"></span><span class="k">${k}</span><span class="v">${v}</span><span class="why">${esc(sub)}</span></li>`;
   return `<div class="sec-t">주변 실거래 시세<small>최근 6개월, 비슷한 면적</small></div><ul class="ledger">
@@ -1653,7 +1673,7 @@ function openSheet(i, user) {
       <div><dt>감정가</dt><dd>${man(r[11])}</dd></div>
       <div><dt>최저가</dt><dd>${man(r[12])}<small>감정가의 ${Math.round(r[12] / r[11] * 100)}%</small></dd></div>
       <div><dt>예상 낙찰가</dt><dd>${man(x.inp.price)}<small>매각 확률 ${r[14]}%, ${esc(SCOPE[r[15]] || r[15])} 사례 ${r[16]}건 기준</small></dd></div>
-      <div><dt>팔 가격 가정</dt><dd>${man(x.inp.sale)}<small>${x.inp.months}개월 보유${r[30]?.매매 && !r[19] ? `, 주변 실거래 ${short(r[30].매매[0])}(${esc(r[30].매매[2])} ${r[30].매매[1]}건)` : ""}</small></dd></div>
+      <div><dt>팔 가격 가정</dt><dd>${man(x.inp.sale)}<small>${x.inp.months}개월 보유${r[5] === "기타" && !(r[30]?.매매?.[1] >= 3) ? ", 실거래 근거 없는 가정" : ""}${r[30]?.매매 && !r[19] ? `, 주변 실거래 ${short(r[30].매매[0])}(${esc(r[30].매매[2])} ${r[30].매매[1]}건)` : ""}</small></dd></div>
     </dl>
     ${r[22] && r[5] !== "자동차" ? `<div class="note">${esc(r[22])}</div>` : ""}`;
   const risk = rightsOf(x).level;
@@ -1661,7 +1681,7 @@ function openSheet(i, user) {
   sh.innerHTML = sheetHTML(c, ent, head, true, x.inp.redeposit, {
     tab: sheetTab, risk,
     hero: r[31] ? `<figure class="hero">${photo(r, r[10] + " 사진")}<figcaption>법원경매정보 사진</figcaption></figure>` : "",
-    plan: () => marketHTML(r[30], r[5]) + planHTML(E.plans(x.inp, planOpt(r[5], r[30])), r[19] ? "지분은 임대하기 어려워 단기 매도(협상·분할)만 계산했습니다." : r[5] === "토지" ? "토지는 임대 수익이 작아 단기 매도만 계산했습니다." : r[5] === "자동차" ? "차량은 되팔기만 계산했습니다." : ""),
+    plan: () => (r[5] === "기타" ? rentBackHTML(x) : "") + marketHTML(r[30], r[5]) + planHTML(E.plans(x.inp, planOpt(r[5], r[30])), r[19] ? "지분은 임대하기 어려워 단기 매도(협상·분할)만 계산했습니다." : r[5] === "토지" ? "토지는 임대 수익이 작아 단기 매도만 계산했습니다." : r[5] === "자동차" ? "차량은 되팔기만 계산했습니다." : ""),
     rights: () => rightsHTML(x), route: () => routesHTML(x), comps: () => compsHTML(x),
   });
   const spot = r[5] === "자동차" ? "" : (r[10].match(/^.*?[가-힣]\s*\d[\d-]*(?=\s|$)/) || [r[10]])[0];      // 번지까지만 (동·호수는 뺌)
