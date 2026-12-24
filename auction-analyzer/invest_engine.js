@@ -522,7 +522,46 @@
     return { plans: out, best: bestKey };
   }
 
-  const API = { RULES, plans, rentTax, analyze, compare, isRegulated, isCapital, acqRate, acqParts, suggestLtv, assetKind, progressive, corpTax };
+  /* ---- 후보 행(rows.json 한 줄) → 계산 입력. 화면(invest_template.html)과 사진 순위(photo_rank.js)가 같이 씁니다 ---- */
+  const ASSUME = {
+    recov:  {아파트: 95, 빌라: 85, 주택: 80, 오피스텔: 85, 토지: 75, 기타: 75, 지분: 70, 자동차: 75},   // 팔 가격 = 감정가의 %
+    markup: {아파트: 25, 빌라: 25, 주택: 30, 오피스텔: 25, 토지: 30, 기타: 30, 지분: 75, 자동차: 20},   // 낙찰가 대비 최대 상승률 %
+    months: {아파트: 8, 빌라: 10, 주택: 10, 오피스텔: 10, 토지: 18, 기타: 12, 지분: 12, 자동차: 2},
+    repairs:{아파트: 300, 빌라: 300, 주택: 500, 오피스텔: 200, 토지: 100, 기타: 500, 지분: 400, 자동차: 80},
+    tradeCut: 95,                              // 실거래 매매 중앙값의 몇 %에 팔 수 있다고 볼지
+    trap: 25, long: 5,                         // 과다유찰(최저가율 % 미만), 장기유찰(회 이상)
+    mine: { houses: 1, cash: 5000, rate: 5.5, other: 3000 },   // 화면 '내 조건' 기본값
+  };
+  const GRADE_RANK = {A: 4, B: 3, C: 2, D: 1, X: 0};
+  function rowInput(r, mine, A) {
+    A = A || ASSUME; mine = mine || ASSUME.mine;
+    const cat = r[5], share = r[19], key = share ? "지분" : cat;
+    const type = ["아파트", "빌라", "주택", "토지", "자동차"].includes(cat) ? cat : "기타";
+    const price = Math.max(r[13], r[12]);
+    return {
+      type, share: !!share, sido: r[7], sigungu: r[8], area: r[21] || 0, minBid: r[12], redeposit: !!r[25],
+      housesOwned: mine.houses, rate: mine.rate, otherIncome: mine.other, price,
+      sale: Math.min(r[11] * (A.recov[key] ?? 75) / 100, price * (1 + (A.markup[key] ?? 30) / 100),
+                     !share && r[30]?.매매?.[1] >= 3 ? r[30].매매[0] * A.tradeCut / 100 : Infinity),
+      months: A.months[key] ?? 12, repairs: A.repairs[key] ?? 300,
+      ...(cat === "자동차" ? { holdMonthly: 5, vehicleKind: r[29]?.종류 || "자동차" } : {}),
+      cheapHouse: ["빌라", "주택"].includes(cat) && r[11] <= 10000,
+    };
+  }
+  function rowJudge(r, b, A) {               // 계산 등급 위에 덧씌우는 보수적 판단
+    A = A || ASSUME;
+    const g = GRADE_RANK[b.verdict.grade];
+    if (/선박|건설기계|중기/.test(r[29]?.종류 || "") && g > GRADE_RANK.C)
+      return { grade: "C", text: `${r[29].종류}입니다. 면허·전문 매매처가 있어야 되팔 수 있고 상태 확인이 어렵습니다.` };
+    if (r[12] / r[11] * 100 < A.trap && g > GRADE_RANK.D)
+      return { grade: "D", text: `최저가가 감정가의 ${A.trap}% 미만입니다. 감정가를 믿기 어렵거나 숨은 하자가 있을 수 있습니다.` };
+    if (r[17] >= A.long && g > GRADE_RANK.C)
+      return { grade: "C", text: `${r[17]}회째 유찰된 물건입니다. 여러 번 외면받은 이유부터 찾으세요.` };
+    return b.verdict;
+  }
+
+
+  const API = { RULES, ASSUME, GRADE_RANK, rowInput, rowJudge, plans, rentTax, analyze, compare, isRegulated, isCapital, acqRate, acqParts, suggestLtv, assetKind, progressive, corpTax };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else root.InvestEngine = API;
 })(this);

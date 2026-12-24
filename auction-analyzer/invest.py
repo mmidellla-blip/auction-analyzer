@@ -146,6 +146,7 @@ def candidates(rows):
             rights.get(r["법원"] + "|" + r["사건번호"]),      # 28 이해관계인 종류 (rights.py)
             car,                                              # 29 차량 정보 (vehicles.py)
             mk.stats(r),                                      # 30 주변 매매·전세·월세 실거래 (market.py)
+            "_".join(r["key"].split("_")[:2]),                # 31 사진 id = 법원코드_사건 (photos.py). build() 가 사진 없는 것은 0 으로 바꿈
         ])
     return out
 
@@ -156,6 +157,10 @@ def build(open_browser=True):
         print("results/매각결과.csv 가 없습니다. 먼저 3_collect 를 실행하세요.")
         return None
     data = candidates(rows)
+    have = {f.stem for f in (SITE / "photos").glob("*.jpg")}      # photos.py 가 받아 둔 사진
+    for row in data:
+        if row[31] not in have:
+            row[31] = 0
     dates = sorted({r["매각기일"] for r in rows})
     meta = {"기간": [dates[0], dates[-1]], "만든날": date.today().strftime("%Y%m%d"), "후보수": len(data)}
     tpl = (HERE / "invest_template.html").read_text(encoding="utf-8")

@@ -11,5 +11,7 @@ echo 차량 정보와 권리분석용 이해관계인 정보를 받습니다. (�
 .venv\Scripts\python vehicles.py
 .venv\Scripts\python rights.py
 .venv\Scripts\python market.py
+echo 물건 사진을 받습니다. (새 사건만, 400건까지)
+.venv\Scripts\python photos.py
 .venv\Scripts\python invest.py
 if not "%1"=="auto" pause

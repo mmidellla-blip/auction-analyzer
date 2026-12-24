@@ -8,4 +8,5 @@ echo "차량 정보와 권리분석용 이해관계인 정보를 받습니다. (
 .venv/bin/python vehicles.py
 .venv/bin/python rights.py
 .venv/bin/python market.py
+.venv/bin/python photos.py
 .venv/bin/python invest.py
