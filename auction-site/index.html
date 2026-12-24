@@ -642,13 +642,20 @@ button,summary,a{-webkit-tap-highlight-color:transparent}
 .row:hover{background:var(--soft)}
 .row[aria-pressed=true]{background:var(--teal-weak)}
 .m{display:block}
-.addr{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-weight:650;font-size:15px;line-height:1.35;overflow:hidden}
+.addr{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-weight:700;font-size:15.5px;line-height:1.35;overflow:hidden;letter-spacing:-.01em}
 /* 사진 칸: 사진이 없으면 종류 그림 */
 .ph{position:relative;display:block;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:var(--soft);color:var(--muted)}
 .ph img{display:block;width:100%;height:100%;object-fit:cover}
 .ph svg{position:absolute;inset:0;margin:auto;width:36%;height:auto;opacity:.5}
-.ph .g{position:absolute;left:6px;top:6px;box-shadow:0 0 0 2px var(--card)}
-.sub{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ph .gp{position:absolute;left:6px;top:6px;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:7px;font-size:12px;font-weight:700;box-shadow:0 0 0 2px var(--card);white-space:nowrap}
+.ph .gp b{font-size:14px;font-weight:800}
+.ph .gp.gB{background:var(--card)} .ph .gp.gC{background:var(--amber-weak)}
+.price{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:5px;font-size:13px;color:var(--muted)}
+.price b{color:var(--ink);font-weight:650;font-size:14px}
+.price .cut{font-size:12px;font-weight:700;border-radius:5px;padding:1px 6px;background:var(--teal-weak);color:var(--teal)}
+.price .cut.deep{background:var(--teal);color:var(--teal-ink)}
+.price .when{font-size:12.5px}
+.sub{display:block;font-size:13px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .n b{display:block;font-size:15px;font-weight:650;white-space:nowrap}
 .n small{display:block;font-size:12px;color:var(--muted);white-space:nowrap}
 .n i{font-style:normal} .n .lb{display:none}
@@ -678,6 +685,11 @@ button,summary,a{-webkit-tap-highlight-color:transparent}
 .sh-title{font-size:17px;font-weight:700;line-height:1.35;margin:0}
 .sh-sub{font-size:13px;color:var(--muted);margin-top:4px}
 .verdict{display:flex;gap:10px;align-items:center;margin:12px 0 4px;font-size:14px}
+.verdict .vt{display:grid;gap:1px;min-width:0} .verdict .vt b{font-size:14.5px;line-height:1.4} .verdict .vt small{font-size:13px;color:var(--muted)} .verdict .vt strong{color:var(--ink)}
+.verdict[class*=" v"]{padding:10px 12px;border-radius:10px;background:var(--soft);margin:10px 0 6px}
+.verdict.vA,.verdict.vB{background:var(--teal-weak)} .verdict.vC{background:var(--amber-weak)} .verdict.vD,.verdict.vX{background:var(--red-weak)}
+.verdict.vA .g,.verdict.vB .g{background:var(--teal);color:var(--teal-ink)} .verdict.vC .g{background:var(--amber);color:var(--card)} .verdict.vD .g,.verdict.vX .g{background:var(--red);color:var(--card)}
+.sh-kick{margin:0 0 2px;font-size:13px;color:var(--muted)}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--soft);border:1px solid var(--rule2);border-radius:10px;padding:4px;margin:14px 0}
 .seg button{border:0;background:none;border-radius:7px;padding:7px 4px;cursor:pointer;line-height:1.25}
 .seg button b{display:block;font-size:14px}
@@ -800,8 +812,8 @@ details.calc .ledger{margin-top:6px}
 /* 휴대폰: 목록 행은 카드 */
 @media (max-width:640px){
   .top{padding:16px 0 12px;gap:10px}
-  .top h1{font-size:22px}
-  .top .meta{font-size:12.5px}
+  .top h1{font-size:21px}
+  .top .meta{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 28px)}
   input,select{font-size:16px!important}                 /* 아이폰이 입력할 때 화면을 확대하지 않게 */
   /* 내 조건: 한 줄 요약으로 접어 둠 */
   .mine{margin-left:0;width:100%;border:1px solid var(--rule);border-radius:12px;background:var(--card)}
@@ -820,8 +832,9 @@ details.calc .ledger{margin-top:6px}
   .chips::-webkit-scrollbar{display:none}
   .chip{flex:none;height:38px;padding:0 14px}
   .frow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-  .frow select{width:100%;height:42px;padding:0 6px}
-  .frow input[type=search]{grid-column:1/-1;height:42px}
+  .frow select{width:100%;height:40px;padding:0 6px}
+  .frow input[type=search]{grid-column:1/-1;height:40px}
+  .filters{gap:8px}
   .count{padding:10px 14px}
   /* 목록: 사진 | 주소 / 사진 | 최소 현금 · 손에 쥐는 돈 */
   .head{display:none}
@@ -829,7 +842,10 @@ details.calc .ledger{margin-top:6px}
   .row .ph{grid-area:ph;aspect-ratio:1}
   .row .m{grid-area:m}
   .row .n.c{grid-area:c;text-align:left} .row .n.t{display:none} .row .n.net{grid-area:net}
-  .row .n b{font-size:16px}
+  .row .n{display:flex;flex-direction:column-reverse;gap:0;padding-top:8px;border-top:1px solid var(--rule2)}
+  .row .n b{font-size:17px;line-height:1.3}
+  .row .n.net b{font-size:18px;font-weight:800}
+  .addr{font-size:16px}
   .row .n .lb{display:inline} .row .n .en{display:none}
   #cnt2{display:none}
   .facts dd{font-size:15px}
@@ -1165,10 +1181,10 @@ function render() {
       /선박|건설기계|중기/.test(r[29]?.종류 || "") && `<span class="tag w">${esc(r[29].종류.split(",")[0])}</span>`,
     ].filter(Boolean).join("");
     return `<button type="button" class="row" data-i="${x.i}" aria-pressed="${x.i === selected}">
-      <span class="ph">${photo(r)}<span class="g g${x.v.grade}" title="${esc(x.v.text)}">${x.v.grade}</span></span>
-      <span class="m"><span class="addr">${esc(r[10])}</span>
-        <span class="sub">${esc(r[5] === "기타" ? "상가·기타" : r[5] === "토지" && r[32] ? `토지(${JM[r[32]] || r[32]})` : r[5])}, 다음 기일 ${esc(fmtD(r[1]).slice(5))} ${esc(r[2])}</span>
-        <span class="sub">감정 ${short(r[11])} → 최저 ${short(r[12])}</span>${tags ? `<span class="tags">${tags}</span>` : ""}</span>
+      <span class="ph">${photo(r)}<span class="gp g${x.v.grade}" title="${esc(x.v.text)}"><b>${x.v.grade}</b>${GW[x.v.grade]}</span></span>
+      <span class="m"><span class="addr">${esc(nameOf(r))}</span>
+        <span class="sub">${esc(placeOf(r))}, ${esc(kindOf(r))}</span>
+        <span class="price"><span>최저 <b>${short(r[12])}</b></span><span class="cut${cutOf(r) <= 50 ? " deep" : ""}">감정가의 ${cutOf(r)}%</span><span class="when">기일 ${esc(fmtD(r[1]).slice(5))}</span></span>${tags ? `<span class="tags">${tags}</span>` : ""}</span>
       <span class="n c"><b>${short(b.cash)}</b><small>최소 현금</small></span>
       <span class="n t"><b class="tax">${short(b.taxTotal)}</b><small>세금 합계</small></span>
       <span class="n net"><b class="gain">${short(b.extractNet)}</b><small><i class="lb">손에 쥐는 돈, </i>연 ${b.annual.toFixed(0)}%<i class="en">, ${esc(x.best)}</i></small></span>
@@ -1331,6 +1347,18 @@ function rightsHTML(x) {
 
 const JM = { 전: "밭", 답: "논" };                    // 지목을 쉬운 말로
 const pyeong = m2 => `${Math.round(m2).toLocaleString()}㎡(약 ${Math.round(m2 / 3.3058).toLocaleString()}평)`;
+// 주소를 '어디'와 '무엇'으로 나눔: 시도·시군구는 짧게 한 줄, 나머지가 제목
+const sidoShort = s => (s || "").replace(/(특별자치시|특별자치도|통합특별시|특별시|광역시)$/, "").replace(/^(경상|전라|충청)([남북])도$/, (m, a, b) => a[0] + b).replace(/도$/, "");
+const placeOf = r => r[5] === "자동차" ? (r[29]?.보관지역 ? "보관 " + r[29].보관지역 : r[2]) : [sidoShort(r[7]), r[8]].filter(Boolean).join(" ");
+const nameOf = r => {
+  if (r[5] === "자동차") return r[10];
+  let a = r[10].trim();
+  for (const k of [r[7], r[8]]) if (k && a.startsWith(k)) a = a.slice(k.length).trim();
+  return a.length >= 2 ? a : r[10];
+};
+const kindOf = r => r[5] === "기타" ? "상가·기타" : r[5] === "토지" && r[32] ? `토지(${JM[r[32]] || r[32]})` : r[5];
+const GW = { A: "적극 검토", B: "검토", C: "애매", D: "비추천", X: "손실" };
+const cutOf = r => Math.round(r[12] / r[11] * 100);
 const coOf = r => { const k = r[28]?.관계인; return k ? Object.entries(k).filter(([a]) => a.includes("공유")).reduce((s, [, v]) => s + v, 0) : 0; };
 // 지분 물건: 공유자 수와 풀기 쉬운 정도 가늠 (이해관계인 목록·법원 비고 기준)
 function shareOf(r) {
@@ -1605,6 +1633,11 @@ function marketHTML(mk, cat) {
     ${mk.월세 ? row("월세 중앙값", `${man(mk.월세[0])} / 월 ${man(mk.월세[1])}`, `보증금 / 월세, ${mk.월세[3]} ${mk.월세[2]}건`) : row("월세", "자료 없음", "")}
   </ul>`;
 }
+function verdictHTML(x) {
+  const b = x.b;
+  return `<div class="verdict v${x.v.grade}"><span class="g g${x.v.grade}">${x.v.grade}</span>
+    <span class="vt"><b>${esc(x.v.text)}</b><small>손에 쥐는 돈 <strong>${short(b.extractNet)}</strong>, 연 ${b.annual.toFixed(0)}%, 최소 현금 ${short(b.cash)} (${esc(x.best)} 기준)</small></span></div>`;
+}
 function openSheet(i, user) {
   const x = calc[i]; if (!x) return;
   selected = i;
@@ -1612,7 +1645,9 @@ function openSheet(i, user) {
   const ent = sheetEntity && c.results[sheetEntity] ? sheetEntity : c.best;
   const r = x.r, car = r[29];
   const where = r[5] === "자동차" ? `${r[2]} ${r[3]}${r[4] > 1 ? "-" + r[4] : ""}${car?.보관지역 ? ", 보관 " + car.보관지역 : ""}` : `${r[2]} ${r[3]}${r[4] > 1 ? "-" + r[4] : ""}`;
-  const head = `<p class="sh-title">${esc(r[10])}</p>
+  const head = `<p class="sh-kick">${esc(placeOf(r))}, ${esc(kindOf(r))}</p>
+    <p class="sh-title">${esc(nameOf(r))}</p>
+    ${verdictHTML(x)}
     <div class="sh-sub">${esc(where)}, 다음 기일 ${esc(fmtD(r[1]))}(추정), ${r[17]}회째 유찰 뒤 매각${r[5] === "토지" ? `<br>${r[32] ? `지목 <b>${esc(r[32])}</b>${JM[r[32]] ? `(${JM[r[32]]})` : ""}` : "지목 확인 안 됨"}${r[21] ? ", " + pyeong(r[21]) : ""}${r[4] > 0 && /일괄매각/.test(r[22] || "") ? ", 여러 필지 일괄매각(대표 필지 기준)" : ""}` : ""}</div>
     <dl class="facts">
       <div><dt>감정가</dt><dd>${man(r[11])}</dd></div>
@@ -1620,7 +1655,6 @@ function openSheet(i, user) {
       <div><dt>예상 낙찰가</dt><dd>${man(x.inp.price)}<small>매각 확률 ${r[14]}%, ${esc(SCOPE[r[15]] || r[15])} 사례 ${r[16]}건 기준</small></dd></div>
       <div><dt>팔 가격 가정</dt><dd>${man(x.inp.sale)}<small>${x.inp.months}개월 보유${r[30]?.매매 && !r[19] ? `, 주변 실거래 ${short(r[30].매매[0])}(${esc(r[30].매매[2])} ${r[30].매매[1]}건)` : ""}</small></dd></div>
     </dl>
-    <div class="verdict"><span class="g g${x.v.grade}">${x.v.grade}</span><span>${esc(x.v.text)}</span></div>
     ${r[22] && r[5] !== "자동차" ? `<div class="note">${esc(r[22])}</div>` : ""}`;
   const risk = rightsOf(x).level;
   const sh = $("#sheet");
