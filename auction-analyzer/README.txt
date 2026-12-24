@@ -66,6 +66,7 @@
     법원 사이트에 사진이 아직 없는 사건은 종류 그림으로 나오고 며칠 뒤에 다시 받아 봅니다. 더 받으려면: .venv\Scripts\python photos.py 1000
     (사진을 줄이는 데 pillow 가 필요합니다. 없으면: .venv\Scripts\python -m pip install pillow)
   - rights.py 는 후보 사건마다 1초 정도 걸려 처음엔 1시간 가까이 걸립니다. 한 번 받은 사건은 다시 받지 않습니다.
+    지분 매각 사건은 공유자 수를 보려고 먼저, 하자와 상관없이 모두 조회합니다.
   - 따로 만들 때: .venv\Scripts\python invest.py
   - 웹사이트판은 이 폴더 옆 auction-site 폴더에 index.html + rows.json 으로 만들어집니다.
     Vercel 에 올리는 방법은 auction-site\README.md 를 보세요.

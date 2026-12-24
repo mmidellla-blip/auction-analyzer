@@ -2,9 +2,10 @@
 """
 권리분석 보조 자료: 다음 기일 후보 사건마다 법원 사건 정보에서 '이해관계인 종류'를 세어 results/권리정보.json 에 쌓습니다.
 (임차인·임차권자·전세권자·가등기권자·가처분권자·유치권자 등이 있는지로 위험 신호를 냅니다.)
+지분 매각 사건은 '공유자'가 몇 명인지 보려고 하자 여부와 상관없이 모두 조회합니다.
 한 번 받은 사건은 다시 받지 않습니다. 이름은 저장하지 않습니다.
 
-    python rights.py          # 지분·과다유찰·하자 토지·자동차를 뺀 후보 사건 (보통 수천 건, 1건 1~2초)
+    python rights.py          # 과다유찰·하자 토지·자동차를 뺀 후보 사건과 지분 사건 전부 (보통 수천 건, 1건 1~2초)
 """
 import json
 import sys
@@ -38,9 +39,11 @@ def main():
     cand = invest.candidates(rows)
     cache = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     want = sorted({(r[2], r[3]) for r in cand
-                   if not r[19] and r[12] / r[11] >= .25 and not r[23] and r[5] != "자동차"})
+                   if r[5] != "자동차" and (r[19] or (r[12] / r[11] >= .25 and not r[23]))})   # 지분은 공유자 수를 보려고 모두 조회
     todo = [k for k in want if "|".join(k) not in cache and code_of.get(k)]
-    print(f"후보 사건 {len(want)}건 중 새로 조회할 것 {len(todo)}건")
+    share = {(r[2], r[3]) for r in cand if r[19]}
+    todo.sort(key=lambda k: k not in share)          # 지분 사건부터 (공유자 수가 급함)
+    print(f"후보 사건 {len(want)}건 중 새로 조회할 것 {len(todo)}건 (그중 지분 {sum(k in share for k in todo)}건 먼저)")
     OUT.parent.mkdir(exist_ok=True)
     for n, (court, case_no) in enumerate(todo, 1):
         try:

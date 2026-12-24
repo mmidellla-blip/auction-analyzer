@@ -104,6 +104,26 @@ def nearby(r, idx, limit=6):
                  round(med([x["낙찰가"] / x["최저가"] for x in pool if x["최저가"]]), 3)]
 
 
+# 법원 소분류코드 끝 두 자리 = 지목 (공간정보관리법의 28개 지목 순서)
+JIMOK = dict(zip((f"{i:02d}" for i in range(1, 29)), (
+    "전", "답", "과수원", "목장용지", "임야", "광천지", "염전", "대지", "공장용지", "학교용지", "주차장", "주유소용지", "창고용지", "도로",
+    "철도용지", "제방", "하천", "구거", "유지", "양어장", "수도용지", "공원", "체육용지", "유원지", "종교용지", "사적지", "묘지", "잡종지")))
+
+
+def jimok(r):
+    """토지의 지목. 법원이 적은 용도가 한 가지로 분명하면 그것을, 아니면 소분류코드를 씁니다."""
+    if r["분류"] != "토지":
+        return ""
+    code = str(r.get("소분류코드") or "")
+    jm = JIMOK.get(code[-2:], "") if code.startswith("101") else ""
+    use = r.get("용도") or ""
+    if use in ("임야", "대지"):
+        return use
+    if use == "전답" and jm not in ("전", "답", "과수원"):
+        return "전답"
+    return jm
+
+
 def candidates(rows):
     stats = comps.Stats()
     for r in rows:
@@ -147,6 +167,7 @@ def candidates(rows):
             car,                                              # 29 차량 정보 (vehicles.py)
             mk.stats(r),                                      # 30 주변 매매·전세·월세 실거래 (market.py)
             "_".join(r["key"].split("_")[:2]),                # 31 사진 id = 법원코드_사건 (photos.py). build() 가 사진 없는 것은 0 으로 바꿈
+            jimok(r),                                         # 32 지목 (대표 필지)
         ])
     return out
 
